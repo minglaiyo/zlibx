@@ -1,11 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/unified_shelf_item.dart';
@@ -16,16 +13,16 @@ import '../../providers/shelf_categories_provider.dart';
 import '../../providers/shelf_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../screens/search/search_screen.dart';
-import '../../services/media_store.dart';
 import '../../theme/app_metrics.dart';
 import '../../utils/app_snack.dart';
-import '../../utils/book_list_text.dart';
-import '../../utils/error_text.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_widget.dart';
 import 'category_actions.dart';
+import 'shelf_export.dart';
+import 'shelf_selection.dart';
 import 'widgets/shelf_book_sliver.dart';
 import 'widgets/shelf_chip.dart';
+import 'widgets/single_book_actions.dart';
 
 
 enum _ShelfSort { defaultOrder, title, author }
@@ -38,24 +35,39 @@ class FavoritesScreen extends ConsumerStatefulWidget {
 }
 
 /// Orchestrator only: watches the shelf / categories providers, owns
-/// the select mode, the filters and the action wiring, and delegates
-/// the category dialogs to [ShelfCategoryActions] and the list /
-/// grid body to [ShelfBookSliver].
+/// the filters and the action wiring, and delegates the select mode
+/// to [ShelfSelectionController], the category dialogs to
+/// [ShelfCategoryActions] and the list / grid body to
+/// [ShelfBookSliver].
 class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     implements ShelfCategoryHost {
   final _searchController = TextEditingController();
   bool _isListView = false;
-  bool _isSelectMode = false;
-  final Set<int> _selectedBookIds = {};
   String? _selectedCategoryId;
   _ShelfSort _sort = _ShelfSort.defaultOrder;
+
+  /// Batch-selection state (see [ShelfSelectionController]); the
+  /// screen listens and rebuilds when it changes.
+  late final ShelfSelectionController _selection;
 
   /// The category flows (create / rename / delete / assign / manage),
   /// extracted to category_actions.dart.
   late final ShelfCategoryActions _actions = ShelfCategoryActions(this);
 
   @override
+  void initState() {
+    super.initState();
+    _selection = ShelfSelectionController()..addListener(_onSelectionChanged);
+  }
+
+  void _onSelectionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _selection.removeListener(_onSelectionChanged);
+    _selection.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -79,7 +91,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
       for (final category in categories.categories) category.id: category.name,
     };
     // Only the select-mode app bar needs the visible library ids.
-    final selectedVisible = _isSelectMode
+    final selectedVisible = _selection.isSelectMode
         ? visible
               .where((item) => item.source == ShelfSource.library)
               .map((item) => int.tryParse(item.rawBookId))
@@ -103,7 +115,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                       child: Column(
                         children: [
-                          if (!_isSelectMode) _searchBar(l),
+                          if (!_selection.isSelectMode) _searchBar(l),
                           _categoryBar(l, allItems, categories),
                           _sortBar(l, visible.length),
                           if (hasSourceError) _errorBanner(l),
@@ -122,8 +134,8 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                       categories: categories,
                       categoryNameById: categoryNameById,
                       isListView: _isListView,
-                      isSelectMode: _isSelectMode,
-                      selectedBookIds: _selectedBookIds,
+                      isSelectMode: _selection.isSelectMode,
+                      selectedBookIds: _selection.selectedBookIds,
                       onItemTap: _onItemTap,
                       onItemLongPress: _onItemLongPress,
                     ),
@@ -132,8 +144,14 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                 ],
               ),
             ),
-      bottomNavigationBar: _isSelectMode && _selectedBookIds.isNotEmpty
-          ? _bottomBar(l, visible)
+      bottomNavigationBar:
+          _selection.isSelectMode && _selection.selectedBookIds.isNotEmpty
+          ? SelectionBottomBar(
+              visible: visible,
+              selectedBookIds: _selection.selectedBookIds,
+              onAddToCategory: (items) => _actions.showCategoryPicker(items),
+              onRemove: () => _confirmBatchRemove(l),
+            )
           : null,
     );
   }
@@ -180,25 +198,18 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     Set<int> visibleIds,
     List<UnifiedShelfItem> allItems,
   ) {
-    if (_isSelectMode) {
+    if (_selection.isSelectMode) {
       return SliverAppBar(
         pinned: true,
         leading: IconButton(
           tooltip: l.cancel,
           icon: const Icon(Icons.close),
-          onPressed: _exitSelectMode,
+          onPressed: _selection.exit,
         ),
-        title: Text('${_selectedBookIds.length} ${l.shelfSelected}'),
+        title: Text('${_selection.selectedBookIds.length} ${l.shelfSelected}'),
         actions: [
           TextButton(
-            onPressed: () => setState(() {
-              if (visibleIds.isNotEmpty &&
-                  _selectedBookIds.containsAll(visibleIds)) {
-                _selectedBookIds.removeAll(visibleIds);
-              } else {
-                _selectedBookIds.addAll(visibleIds);
-              }
-            }),
+            onPressed: () => _selection.selectAllVisible(visibleIds),
             child: Text(l.selectAll),
           ),
         ],
@@ -216,7 +227,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
           icon: const Icon(Icons.share_rounded),
           onPressed: allItems.isEmpty
               ? null
-              : () => unawaited(_exportShelf(allItems)),
+              : () => unawaited(exportShelf(context, allItems)),
         ),
         IconButton(
           tooltip: l.shelfManageCategories,
@@ -234,34 +245,6 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     );
   }
 
-  /// #101：导出图书馆文本清单（一本书一行：书名、作者、年份），走
-  /// 系统分享。空图书馆不分享，给个提示。
-  Future<void> _exportShelf(List<UnifiedShelfItem> allItems) async {
-    if (allItems.isEmpty) {
-      if (!mounted) return;
-      showAppSnack(context, AppLocalizations.of(context)!.shelfEmpty);
-      return;
-    }
-    final text = buildBookListText(
-      title: AppLocalizations.of(context)!.shelfTitle,
-      books: [
-        for (final item in allItems)
-          (
-            title: item.displayBook.title,
-            author: item.displayBook.author,
-            // z 站书的年份在 tagExtra；Anna/LibGen 没有年份，是 null。
-            year: item.displayBook.tagExtra,
-          ),
-      ],
-    );
-    try {
-      await SharePlus.instance.share(ShareParams(text: text));
-    } catch (_) {
-      if (!mounted) return;
-      showAppSnack(context, AppLocalizations.of(context)!.shareFailed);
-    }
-  }
-
   // 与首页搜索框一致：胶囊形 + 柔和投影，填充色/圆角沿用全局 inputDecorationTheme。
   Widget _searchBar(AppLocalizations l) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
@@ -273,7 +256,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
       child: TextField(
         controller: _searchController,
         onChanged: (_) {
-          _exitSelectMode();
+          _selection.exit();
           setState(() {});
         },
         decoration: InputDecoration(
@@ -342,7 +325,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
         selected: _selectedCategoryId == id,
         dense: true,
         onSelected: () {
-          _exitSelectMode();
+          _selection.exit();
           setState(() => _selectedCategoryId = id);
         },
       ),
@@ -461,83 +444,16 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     );
   }
 
-  Widget _bottomBar(AppLocalizations l, List<UnifiedShelfItem> visible) =>
-      DecoratedBox(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: Row(
-              children: [
-                _selectionAction(
-                  icon: Icons.label_outline_rounded,
-                  label: l.shelfAddToCategory,
-                  onPressed: () => _actions.showCategoryPicker(
-                    visible
-                        .where(
-                          (item) =>
-                              item.source == ShelfSource.library &&
-                              _selectedBookIds.contains(
-                                int.tryParse(item.rawBookId),
-                              ),
-                        )
-                        .toList(),
-                  ),
-                ),
-                _selectionAction(
-                  icon: Icons.delete_outline_rounded,
-                  label: l.batchRemove,
-                  onPressed: () => _confirmBatchRemove(l),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-
-  Widget _selectionAction({
-    required IconData icon,
-    required String label,
-    required VoidCallback onPressed,
-  }) => Expanded(
-    child: TextButton(
-      onPressed: onPressed,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 21),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12),
-          ),
-        ],
-      ),
-    ),
-  );
-
   int? _libraryId(UnifiedShelfItem item) =>
       item.source == ShelfSource.library ? int.tryParse(item.rawBookId) : null;
 
   void _onItemTap(UnifiedShelfItem item) {
     final id = _libraryId(item);
-    if (_isSelectMode && id != null) {
-      _toggleSelect(id);
+    if (_selection.isSelectMode && id != null) {
+      _selection.toggle(id);
       return;
     }
-    if (_isSelectMode) {
+    if (_selection.isSelectMode) {
       // 本地收藏（外部源）没有站内数字 id，进不了选择模式；选择模式
       // 下点它不做任何事，避免误触。
       return;
@@ -559,104 +475,32 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     if (id == null) {
       _showSingleBookActions(item, local);
     } else {
-      _enterSelectMode(id);
+      _selection.enter(id);
     }
   }
 
-  Future<void> _quickAction(UnifiedShelfItem item, DownloadTask? local) async {
-    if (local?.filePath != null) {
-      try {
-        // MediaStoreFiles.exists understands both plain paths and the
-        // content:// URIs of MediaStore-published downloads; File.exists
-        // returns false for a content URI and would wrongly report the
-        // file as missing.
-        if (!await MediaStoreFiles.exists(local!.filePath!)) {
-          ref.read(downloadProvider.notifier).markMissingFile(local.id);
-          if (mounted) {
-            _message(AppLocalizations.of(context)!.downloadFileMissing);
-          }
-          return;
-        }
-        // MediaStore-published downloads live at a content:// URI, which
-        // OpenFilex cannot open — those go through the platform channel.
-        if (MediaStoreFiles.isContentUri(local.filePath!)) {
-          final opened = await MediaStoreFiles.open(local.filePath!);
-          if (!opened && mounted) {
-            _message(AppLocalizations.of(context)!.openFileFailed);
-          }
-          return;
-        }
-        final result = await OpenFilex.open(
-          local.filePath!,
-          type: MediaStoreFiles.mimeTypeForPath(local.filePath!),
-        );
-        if (result.type == ResultType.done) return;
-        if (mounted) _message(result.message);
-      } catch (error) {
-        if (mounted) {
-          _message(friendlyErrorText(error, AppLocalizations.of(context)!));
-        }
-      }
-      return;
-    }
-    if (mounted) _onItemTap(item);
-  }
-
+  /// Single-book sheet dispatch: the sheet (see
+  /// [showSingleBookActions]) only returns the chosen action; the
+  /// screen runs it — quick-open, category picker, local unsave,
+  /// or detail.
   Future<void> _showSingleBookActions(
     UnifiedShelfItem item,
     DownloadTask? local,
   ) async {
-    unawaited(HapticFeedback.mediumImpact());
-    final l = AppLocalizations.of(context)!;
-    ModalRoute<dynamic>? sheetRoute;
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        sheetRoute = ModalRoute.of(sheetContext);
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text(
-                  item.displayBook.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.menu_book_rounded),
-                title: Text(local != null ? l.openFile : l.shelfViewDetails),
-                onTap: () => Navigator.pop(sheetContext, 'quick'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.label_outline_rounded),
-                title: Text(l.shelfAddToCategory),
-                onTap: () => Navigator.pop(sheetContext, 'category'),
-              ),
-              // 本地收藏条目（外部源）：删除动作不是取消站内收藏，
-              // 是把它从本地收藏里移出。
-              if (item.source == ShelfSource.local)
-                ListTile(
-                  leading: const Icon(Icons.bookmark_remove_outlined),
-                  title: Text(l.removeFromLocalCollection),
-                  onTap: () => Navigator.pop(sheetContext, 'unsaveLocal'),
-                ),
-              ListTile(
-                leading: const Icon(Icons.info_outline_rounded),
-                title: Text(l.shelfViewDetails),
-                onTap: () => Navigator.pop(sheetContext, 'detail'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    await sheetRoute?.completed;
+    final action = await showSingleBookActions(context, item, local);
     if (!mounted) return;
     if (action == 'quick') {
-      await _quickAction(item, local);
+      if (await quickOpenBook(
+        ref,
+        AppLocalizations.of(context)!,
+        item,
+        local,
+        onMessage: (message) {
+          if (mounted) _message(message);
+        },
+      )) {
+        if (mounted) _onItemTap(item);
+      }
     } else if (action == 'category') {
       await _actions.showCategoryPicker([item]);
     } else if (action == 'unsaveLocal') {
@@ -672,59 +516,17 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
   }
 
   void _confirmBatchRemove(AppLocalizations l) {
-    final ids = _selectedBookIds.map((id) => id.toString()).toList();
-    if (ids.isEmpty) return;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l.confirmRemoveTitle),
-        content: Text(l.confirmRemoveMsg(ids.length)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _batchRemove(ids);
-            },
-            // 危险操作按钮统一走主题 error 色（此前硬编码 Colors.red[400]，
-            // 动态取色/深色模式下与全局错误色不一致）。
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-            ),
-            child: Text(l.remove),
-          ),
-        ],
+    final ids = _selection.selectedBookIds.map((id) => id.toString()).toList();
+    confirmBatchRemove(
+      context,
+      l,
+      ids,
+      () => _selection.batchRemove(
+        ids,
+        (toRemove) =>
+            ref.read(savedBooksProvider.notifier).unsaveBooks(toRemove),
       ),
     );
-  }
-
-  /// 批量取消收藏：逐本调用接口，全部处理完后只刷新一次收藏列表。
-  Future<void> _batchRemove(List<String> ids) async {
-    await ref.read(savedBooksProvider.notifier).unsaveBooks(ids);
-    if (mounted) _exitSelectMode();
-  }
-
-  void _toggleSelect(int id) => setState(() {
-    if (!_selectedBookIds.add(id)) _selectedBookIds.remove(id);
-  });
-
-  void _enterSelectMode(int id) {
-    unawaited(HapticFeedback.mediumImpact());
-    setState(() {
-      _isSelectMode = true;
-      _selectedBookIds.add(id);
-    });
-  }
-
-  void _exitSelectMode() {
-    if (!_isSelectMode && _selectedBookIds.isEmpty) return;
-    setState(() {
-      _isSelectMode = false;
-      _selectedBookIds.clear();
-    });
   }
 
   // ── ShelfCategoryHost: hooks for the extracted category flows ──

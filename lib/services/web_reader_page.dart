@@ -5,8 +5,10 @@
 // `view.js` from /reader-assets/, fetches the book bytes from
 // /book/<index>, and provides the UI: table-of-contents sidebar, prev /
 // next paging, a clickable progress bar, saved position, font size,
-// typography (line height / margin / font family) and a light / dark
-// theme. In fullscreen the chrome is hidden immediately; paging (keys or
+// typography (line height / margin / font family), a light / dark theme,
+// and an annotations sidebar whose items preview in place without ever
+// navigating to another page. In fullscreen the chrome is hidden immediately;
+// paging (keys or
 // clicks on the page) never reveals it — only moving the pointer to the
 // top/bottom edge or using a control does, then it auto-hides again.
 // Reader actions are driven by user-configurable keyboard shortcuts
@@ -62,13 +64,34 @@ String buildReaderPage({
     border-radius: 6px; padding: 4px 10px; font-size: 14px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   #main { flex: 1; display: flex; min-height: 0; }
-  #toc { width: 280px; overflow: auto; padding: 8px 0; background: var(--bar);
-    border-right: 1px solid var(--line); }
-  #toc[hidden] { display: none; }
+  #toc, #notes { width: 280px; max-width: 280px; overflow: auto; padding: 8px 0;
+    background: var(--bar); border-right: 1px solid var(--line);
+    transition: opacity .2s, max-width .2s, padding .2s, border-width .2s; }
+  #toc[hidden], #notes[hidden] { display: none; }
+  body.idle #toc, body.idle #notes { opacity: 0; max-width: 0; padding: 0;
+    border-width: 0; pointer-events: none; overflow: hidden; }
   #toc a { display: block; padding: 6px 14px; color: var(--fg); text-decoration: none;
     font-size: 13px; line-height: 1.4; }
   #toc a:hover { background: var(--line); }
   #toc a.sub { padding-left: 28px; }
+  .note-item { position: relative; padding: 8px 34px 8px 14px; font-size: 13px;
+    line-height: 1.5; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .note-item:hover { background: var(--line); }
+  .note-item .excerpt { display: block; font-size: 12px; opacity: .75; }
+  .note-item .note-text { display: block; margin-top: 3px; white-space: pre-wrap; }
+  .note-item .note-del { position: absolute; right: 8px; top: 8px; padding: 0 6px;
+    font-size: 15px; line-height: 1.3; }
+  .notes-empty { padding: 14px; font-size: 12px; opacity: .7; line-height: 1.6; }
+  #note-pop { position: fixed; z-index: 25; width: min(320px, 80vw); padding: 12px 14px;
+    background: var(--bar); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 8px; box-shadow: 0 8px 26px rgba(0,0,0,.22); font-size: 13px;
+    line-height: 1.6; white-space: pre-wrap; }
+  #note-pop[hidden] { display: none; }
+  #note-pop button { position: absolute; right: 4px; top: 4px; padding: 0 7px; font-size: 16px; }
+  #sel-note { position: fixed; z-index: 26; padding: 4px 10px; font-size: 12px;
+    background: var(--accent); color: #fff; border: 0; border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  #sel-note[hidden] { display: none; }
   #stage { flex: 1; min-width: 0; position: relative; }
   #status { position: absolute; inset: 0; display: flex; align-items: center;
     justify-content: center; padding: 24px; text-align: center; line-height: 1.6; }
@@ -113,6 +136,9 @@ String buildReaderPage({
   .scope select { background: var(--bg); color: var(--fg); border: 1px solid var(--line);
     border-radius: 6px; padding: 3px 6px; font-size: 12px; }
   .sheet-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  #note-input { width: 100%; min-height: 90px; resize: vertical; padding: 8px;
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 6px; font: inherit; font-size: 13px; }
   #toast { position: fixed; z-index: 30; left: 50%; bottom: 46px; transform: translateX(-50%);
     max-width: 80vw; padding: 8px 14px; border-radius: 8px; font-size: 13px;
     background: var(--bar); color: var(--fg); border: 1px solid var(--line);
@@ -126,6 +152,7 @@ String buildReaderPage({
     <button id="btn-keys" title="Shortcuts">⌨</button>
     <button id="btn-style" title="Typography">Aa</button>
     <button id="btn-toc" title="Contents">☰</button>
+    <button id="btn-notes" title="Annotations">✎</button>
     <div class="title">${escapeHtml(title)}</div>
     <button id="btn-font-" title="A−">A−</button>
     <button id="btn-font+" title="A+">A+</button>
@@ -136,6 +163,7 @@ String buildReaderPage({
   </div>
   <div id="main">
     <nav id="toc" hidden></nav>
+    <nav id="notes" hidden></nav>
     <div id="stage">
       <div id="status">…</div>
     </div>
@@ -178,6 +206,18 @@ String buildReaderPage({
     <div class="sheet-foot"><button id="style-reset"></button><button id="style-done"></button></div>
   </div>
 </div>
+<div id="note-modal" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><strong id="note-title"></strong><button id="note-close" title="Close">×</button></div>
+    <p class="hint" id="note-hint"></p>
+    <textarea id="note-input" placeholder=""></textarea>
+    <div class="sheet-foot">
+      <button id="note-cancel"></button><button id="note-save"></button>
+    </div>
+  </div>
+</div>
+<div id="note-pop" hidden><button id="note-pop-close" title="Close">×</button><span id="note-pop-text"></span></div>
+<button id="sel-note" hidden></button>
 <div id="toast" hidden></div>
 <script>window.__ZLIBX = { url: ${_jsString('/book/$index')}, key: ${_jsString(bookKey)} };</script>
 <script type="module">
@@ -196,6 +236,7 @@ const POS_KEY = 'zlibx:pos:' + BOOK_KEY;
 const FONT_KEY = 'zlibx:font';
 const THEME_KEY = 'zlibx:theme';
 const STYLE_KEY = 'zlibx:style:' + BOOK_KEY;
+const NOTE_KEY = 'zlibx:notes:' + BOOK_KEY;
 
 // ── Large-book loading ──
 // Books below LAZY_MIN are fetched whole (one request beats many).
@@ -307,6 +348,10 @@ const K = zh ? {
   fontSystem: '系统', fontSerif: '衬线', fontSans: '无衬线',
   progress: '点击跳转到指定位置', fullscreenTip: '全屏 / 退出全屏', styleTip: '排版设置',
   fullscreenHint: '沉浸模式：鼠标移到屏幕顶部或底部可显示工具栏，翻页不会显示',
+  notes: '标注列表', notesEmpty: '还没有标注。在正文里选中文字，点“＋ 标注”即可添加。',
+  noteTip: '点击侧栏条目只预览内容，不会跳转页面。', annotate: '＋ 标注',
+  notePlaceholder: '写点批注（可留空）', noteSave: '保存', noteCancel: '取消',
+  noteAdded: '已添加标注', noteDeleted: '已删除标注', noteDelete: '删除标注',
 } : {
   prev: 'Previous page', next: 'Next page', fontMinus: 'Smaller font', fontPlus: 'Larger font',
   theme: 'Toggle theme', toc: 'Toggle contents', begin: 'Go to beginning', end: 'Go to end',
@@ -323,6 +368,10 @@ const K = zh ? {
   fontSystem: 'System', fontSerif: 'Serif', fontSans: 'Sans',
   progress: 'Click to jump to a position', fullscreenTip: 'Enter / exit fullscreen', styleTip: 'Typography settings',
   fullscreenHint: 'Immersive mode: move the pointer to the top or bottom edge to show controls; paging keeps them hidden',
+  notes: 'Annotations', notesEmpty: 'No annotations yet. Select text in the book, then tap “＋ Note”.',
+  noteTip: 'Clicking a list item previews its content only — it never jumps to another page.',
+  annotate: '＋ Note', notePlaceholder: 'Add a note (optional)', noteSave: 'Save', noteCancel: 'Cancel',
+  noteAdded: 'Annotation added', noteDeleted: 'Annotation deleted', noteDelete: 'Delete annotation',
 };
 const ACTIONS = [
   { id: 'prev', label: K.prev, def: ['ArrowLeft', 'PageUp'] },
@@ -470,6 +519,9 @@ function closeAllModals() {
   $('keys-modal').hidden = true;
   $('help-modal').hidden = true;
   $('style-modal').hidden = true;
+  $('note-modal').hidden = true;
+  closeNotePop();
+  hideSelButton();
 }
 function openKeys() {
   closeAllModals();
@@ -598,6 +650,165 @@ $('style-reset').onclick = () => {
   toast(K.resetDone);
 };
 
+// ── Annotations ──
+// Stored per book as CFI-backed entries. The sidebar only PREVIEWS a note:
+// it never calls view.showAnnotation()/goTo(), so clicking an item does not
+// move the reading position. Highlights on the currently rendered pages are
+// drawn in place through foliate-js's addAnnotation().
+let Overlayer = null;
+let lastMouseX = 0, lastMouseY = 0;
+let pendingSel = null;
+const docIndex = new WeakMap();
+function loadNotes() {
+  let saved = null;
+  try { saved = JSON.parse(store.get(NOTE_KEY) || 'null'); } catch (e) { /* noop */ }
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((n) => n && typeof n.value === 'string' && n.value)
+    .slice(0, 500)
+    .map((n, i) => ({
+      id: typeof n.id === 'string' ? n.id : 'n' + i,
+      value: n.value,
+      text: typeof n.text === 'string' ? n.text : '',
+      note: typeof n.note === 'string' ? n.note : '',
+      color: typeof n.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(n.color)
+        ? n.color : '#e0a92e',
+    }));
+}
+let notes = loadNotes();
+function saveNotes() { store.set(NOTE_KEY, JSON.stringify(notes)); }
+function noteById(id) { return notes.find((n) => n.id === id); }
+function rectInPage(rect, doc) {
+  const frame = doc && doc.defaultView && doc.defaultView.frameElement;
+  if (!frame) return rect;
+  const fr = frame.getBoundingClientRect();
+  return { left: rect.left + fr.left, top: rect.top + fr.top,
+    right: rect.right + fr.left, bottom: rect.bottom + fr.top };
+}
+function showNotePop(note, rect) {
+  const pop = $('note-pop');
+  $('note-pop-text').textContent = note.note
+    ? note.note + '\n\n“' + note.text + '”'
+    : (note.text || note.value);
+  pop.hidden = false;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const x = rect ? rect.left : (lastMouseX || innerWidth / 2);
+  const y = rect ? rect.bottom : (lastMouseY || innerHeight / 2);
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px';
+  pop.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
+}
+function closeNotePop() { $('note-pop').hidden = true; }
+function renderNotes() {
+  const box = $('notes');
+  box.textContent = '';
+  if (!notes.length) {
+    const p = document.createElement('div');
+    p.className = 'notes-empty';
+    p.textContent = K.notesEmpty;
+    box.appendChild(p);
+    return;
+  }
+  for (const n of notes) {
+    const row = document.createElement('div');
+    row.className = 'note-item';
+    const ex = document.createElement('span');
+    ex.className = 'excerpt';
+    ex.textContent = n.text || n.value;
+    const nt = document.createElement('span');
+    nt.className = 'note-text';
+    nt.textContent = n.note;
+    const del = document.createElement('button');
+    del.className = 'note-del';
+    del.textContent = '×';
+    del.title = K.noteDelete;
+    del.onclick = (e) => { e.stopPropagation(); deleteNote(n.id); };
+    row.append(ex, nt, del);
+    // Preview ONLY. Deliberately no view.showAnnotation() / goTo() here.
+    row.onclick = () => {
+      const r = row.getBoundingClientRect();
+      showNotePop(n, { left: r.right + 8, bottom: r.top });
+    };
+    box.appendChild(row);
+  }
+}
+function deleteNote(id) {
+  const n = noteById(id);
+  if (!n) return;
+  notes = notes.filter((x) => x.id !== id);
+  saveNotes();
+  renderNotes();
+  closeNotePop();
+  if (view && view.deleteAnnotation) {
+    try { view.deleteAnnotation(n); } catch (e) { /* noop */ }
+  }
+  toast(K.noteDeleted);
+}
+function hideSelButton() { $('sel-note').hidden = true; pendingSel = null; }
+function checkSelection(doc) {
+  setTimeout(() => {
+    const sel = doc.getSelection && doc.getSelection();
+    if (!sel || sel.isCollapsed || !sel.toString().trim()) { hideSelButton(); return; }
+    const range = sel.getRangeAt(0);
+    const rects = range.getClientRects();
+    if (!rects.length) { hideSelButton(); return; }
+    const box = rectInPage(rects[rects.length - 1], doc);
+    pendingSel = { doc, range: range.cloneRange(), text: sel.toString().trim() };
+    $('sel-note').textContent = K.annotate;
+    $('sel-note').style.left = Math.max(8, Math.min(innerWidth - 110, box.left)) + 'px';
+    $('sel-note').style.top = Math.max(8, Math.min(innerHeight - 40, box.bottom + 6)) + 'px';
+    $('sel-note').hidden = false;
+  }, 0);
+}
+function openNoteModal() {
+  if (!pendingSel) return;
+  const sel = pendingSel; // closeAllModals clears it; keep the selection
+  closeAllModals();
+  pendingSel = sel;
+  closeNotePop();
+  $('note-input').value = '';
+  $('note-modal').hidden = false;
+  revealChrome();
+  $('note-input').focus();
+}
+function closeNoteModal() {
+  $('note-modal').hidden = true;
+  releaseChrome();
+}
+async function saveNote() {
+  if (!pendingSel) return;
+  const { doc, range, text } = pendingSel;
+  const idx = docIndex.get(doc);
+  if (idx === undefined || !view || !view.getCFI) { closeNoteModal(); return; }
+  let value = '';
+  try { value = view.getCFI(idx, range); } catch (e) { /* noop */ }
+  if (!value) { closeNoteModal(); return; }
+  const note = {
+    id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    value, text, note: $('note-input').value.trim(), color: '#e0a92e',
+  };
+  notes.push(note);
+  saveNotes();
+  renderNotes();
+  hideSelButton();
+  try { await view.addAnnotation(note); } catch (e) { /* noop */ }
+  try { doc.getSelection().removeAllRanges(); } catch (e) { /* noop */ }
+  closeNoteModal();
+  toast(K.noteAdded);
+}
+function drawStoredNotes() {
+  if (!view || !view.addAnnotation || !Overlayer) return;
+  for (const n of notes) {
+    try { view.addAnnotation(n); } catch (e) { /* noop */ }
+  }
+}
+$('btn-notes').title = K.notes;
+$('sel-note').onclick = openNoteModal;
+$('note-pop-close').onclick = closeNotePop;
+$('note-modal').onclick = (e) => { if (e.target === $('note-modal')) closeNoteModal(); };
+$('note-close').onclick = closeNoteModal;
+$('note-cancel').onclick = closeNoteModal;
+$('note-save').onclick = saveNote;
+renderNotes();
+
 // ── Clickable progress bar ──
 let progressFraction = 0;
 let scrubbing = false;
@@ -660,7 +871,8 @@ let fullscreenHintShown = false;
 const CHROME_EDGE = 56; // px: pointer near top/bottom reveals the controls
 const inFullscreen = () => !!document.fullscreenElement;
 const anyModalOpen = () =>
-  !$('keys-modal').hidden || !$('help-modal').hidden || !$('style-modal').hidden;
+  !$('keys-modal').hidden || !$('help-modal').hidden ||
+  !$('style-modal').hidden || !$('note-modal').hidden;
 function isChromeTarget(el) {
   return !!(el && el.closest && el.closest('#bar, #foot'));
 }
@@ -694,6 +906,8 @@ function releaseChrome() {
 }
 document.addEventListener('mousemove', (e) => {
   lastPointerY = e.clientY;
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
   if (!inFullscreen()) {
     clearTimeout(idleTimer);
     wasAtEdge = false;
@@ -792,6 +1006,9 @@ function onKey(e) {
     renderKeys();
     return;
   }
+  if (!$('note-pop').hidden && e.key === 'Escape') {
+    e.preventDefault(); e.stopPropagation(); closeNotePop(); return;
+  }
   if (!$('help-modal').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeHelp(); }
     return;
@@ -799,6 +1016,13 @@ function onKey(e) {
   if (!$('keys-modal').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeKeys(); }
     return; // settings open: never turn pages underneath the dialog
+  }
+  if (!$('note-modal').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeNoteModal(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault(); e.stopPropagation(); saveNote();
+    }
+    return;
   }
   if (!$('style-modal').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeStyle(); }
@@ -814,7 +1038,19 @@ function onKey(e) {
 addEventListener('keydown', onKey, true);
 
 // ── Contents ──
-$('btn-toc').onclick = () => { $('toc').hidden = !$('toc').hidden; };
+$('btn-toc').onclick = () => {
+  const show = $('toc').hidden;
+  $('notes').hidden = true;
+  $('toc').hidden = !show;
+  closeNotePop();
+};
+$('btn-notes').onclick = () => {
+  const show = $('notes').hidden;
+  $('toc').hidden = true;
+  $('notes').hidden = !show;
+  closeNotePop();
+  if (show) renderNotes();
+};
 function renderToc(items, depth = 0) {
   const nav = $('toc');
   for (const item of items || []) {
@@ -980,11 +1216,36 @@ function makeView() {
     const d = e.detail || {};
     if (d.cfi) store.set(POS_KEY, d.cfi);
     if (typeof d.fraction === 'number') setProgress(d.fraction);
+    drawStoredNotes();
   });
   v.addEventListener('load', (e) => {
     // Shortcuts must also work while focus is inside the book iframe.
     const doc = e.detail && e.detail.doc;
-    if (doc) doc.addEventListener('keydown', onKey, true);
+    if (doc) {
+      docIndex.set(doc, e.detail.index);
+      doc.addEventListener('keydown', onKey, true);
+      doc.addEventListener('mouseup', () => checkSelection(doc));
+      doc.addEventListener('keyup', () => checkSelection(doc));
+    }
+    drawStoredNotes();
+  });
+  v.addEventListener('draw-annotation', (e) => {
+    const d = e.detail || {};
+    if (!Overlayer || typeof d.draw !== 'function') return;
+    const color = (d.annotation && d.annotation.color) || '#e0a92e';
+    d.draw(Overlayer.highlight, { color });
+  });
+  v.addEventListener('show-annotation', (e) => {
+    const d = e.detail || {};
+    const note = notes.find((n) => n.value === d.value);
+    if (!note) return;
+    let rect = null;
+    if (d.range && d.range.getBoundingClientRect) {
+      const doc = d.range.startContainer && d.range.startContainer.ownerDocument;
+      rect = rectInPage(d.range.getBoundingClientRect(), doc);
+    }
+    // Preview in place only — never jump to the annotation's page.
+    showNotePop(note, rect);
   });
   view = v;
   return v;
@@ -1020,6 +1281,9 @@ try {
     fail(T.noLib);
     throw e;
   }
+  try {
+    Overlayer = (await import('/reader-assets/overlayer.js')).Overlayer;
+  } catch (e) { /* annotations still list/preview without drawn highlights */ }
 
   let info;
   try {

@@ -4,11 +4,13 @@
 // (unlike the plain-HTML home page). It loads the vendored foliate-js
 // `view.js` from /reader-assets/, fetches the book bytes from
 // /book/<index>, and provides the UI: table-of-contents sidebar, prev /
-// next paging, saved position, font size and a light / dark theme.
-// Paging and the other reader actions are driven by user-configurable
-// keyboard shortcuts (⌨ button): click a key, press a new combination,
-// and it is persisted in localStorage. Position and settings live in
-// the browser's localStorage, keyed per book.
+// next paging, a clickable progress bar, saved position, font size,
+// typography (line height / margin / font family) and a light / dark
+// theme. Fullscreen hides the chrome after a few seconds of inactivity.
+// Reader actions are driven by user-configurable keyboard shortcuts
+// (⌨ button); ? shows a cheat sheet of the current bindings. Shortcuts
+// can be edited per book or for all books. Position and settings live
+// in the browser's localStorage, keyed per book.
 //
 // Large books: the page does NOT download the whole file before showing
 // anything. A 1-byte Range probe finds the size; big epub / cbz / mobi
@@ -70,8 +72,16 @@ String buildReaderPage({
     justify-content: center; padding: 24px; text-align: center; line-height: 1.6; }
   #status[hidden] { display: none; }
   foliate-view { display: block; width: 100%; height: 100%; }
-  #foot { display: flex; align-items: center; justify-content: space-between;
+  #bar, #foot { transition: opacity .25s; }
+  #foot { display: flex; align-items: center; gap: 12px;
     padding: 4px 12px; font-size: 12px; background: var(--bar); border-top: 1px solid var(--line); }
+  body.idle #bar, body.idle #foot { opacity: 0; pointer-events: none; }
+  #progress { position: relative; flex: 1; height: 18px; border-radius: 9px; cursor: pointer;
+    display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; overflow: hidden; }
+  #progress:hover { background: var(--line); }
+  #progress-fill { position: absolute; inset: 0 auto 0 0; width: 0%;
+    background: var(--accent); opacity: .22; pointer-events: none; }
+  #where { position: relative; font-variant-numeric: tabular-nums; }
   /* ── Shortcut settings ── */
   .modal { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center;
     justify-content: center; padding: 16px; background: rgba(0,0,0,.45); }
@@ -87,6 +97,15 @@ String buildReaderPage({
   .key-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
   .key-chip, .key-add { padding: 3px 9px; font-size: 12px; min-width: 34px; }
   .key-chip.recording, .key-add.recording { border-color: var(--accent); color: var(--accent); }
+  .key-chip.static { cursor: default; }
+  .style-row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .style-row input[type=range] { width: 190px; accent-color: var(--accent); }
+  .style-row select { background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 8px; font-size: 13px; }
+  .scope { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
+  .scope select { background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 6px; font-size: 12px; }
   .sheet-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   #toast { position: fixed; z-index: 30; left: 50%; bottom: 46px; transform: translateX(-50%);
     max-width: 80vw; padding: 8px 14px; border-radius: 8px; font-size: 13px;
@@ -99,11 +118,13 @@ String buildReaderPage({
 <div id="app">
   <div id="bar">
     <button id="btn-keys" title="Shortcuts">⌨</button>
+    <button id="btn-style" title="Typography">Aa</button>
     <button id="btn-toc" title="Contents">☰</button>
     <div class="title">${escapeHtml(title)}</div>
     <button id="btn-font-" title="A−">A−</button>
     <button id="btn-font+" title="A+">A+</button>
     <button id="btn-theme" title="Theme">◐</button>
+    <button id="btn-fullscreen" title="Fullscreen">⛶</button>
     <button id="btn-prev" title="←">‹</button>
     <button id="btn-next" title="→">›</button>
   </div>
@@ -113,16 +134,42 @@ String buildReaderPage({
       <div id="status">…</div>
     </div>
   </div>
-  <div id="foot"><span id="where"></span><a href="/" style="color:var(--accent)">⌂</a></div>
+  <div id="foot">
+    <div id="progress" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="progress-fill"></div><span id="where">0%</span>
+    </div>
+    <a href="/" style="color:var(--accent)">⌂</a>
+  </div>
 </div>
 <div id="keys-modal" class="modal" hidden>
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-head"><strong id="keys-title"></strong><button id="keys-close" title="Close">×</button></div>
     <p class="hint" id="keys-hint"></p>
+    <label class="scope"><span id="keys-scope-label"></span>
+      <select id="keys-scope"><option value="book"></option><option value="global"></option></select></label>
     <div id="keys-list"></div>
     <div class="sheet-foot">
       <button id="keys-reset"></button><button id="keys-done"></button>
     </div>
+  </div>
+</div>
+<div id="help-modal" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><strong id="help-title"></strong><button id="help-close" title="Close">×</button></div>
+    <p class="hint" id="help-hint"></p>
+    <div id="help-list"></div>
+    <div class="sheet-foot"><button id="help-done"></button></div>
+  </div>
+</div>
+<div id="style-modal" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><strong id="style-title"></strong><button id="style-close" title="Close">×</button></div>
+    <p class="hint" id="style-hint"></p>
+    <div class="style-row"><span id="style-line-label"></span><input id="style-line" type="range" min="1.2" max="2.4" step="0.1" value="1.6"></div>
+    <div class="style-row"><span id="style-margin-label"></span><input id="style-margin" type="range" min="0" max="20" step="1" value="8"></div>
+    <div class="style-row"><span id="style-font-label"></span>
+      <select id="style-font"><option value="system"></option><option value="serif"></option><option value="sans"></option></select></div>
+    <div class="sheet-foot"><button id="style-reset"></button><button id="style-done"></button></div>
   </div>
 </div>
 <div id="toast" hidden></div>
@@ -142,6 +189,7 @@ const BOOK_KEY = CFG.key;
 const POS_KEY = 'zlibx:pos:' + BOOK_KEY;
 const FONT_KEY = 'zlibx:font';
 const THEME_KEY = 'zlibx:theme';
+const STYLE_KEY = 'zlibx:style:' + BOOK_KEY;
 
 // ── Large-book loading ──
 // Books below LAZY_MIN are fetched whole (one request beats many).
@@ -170,6 +218,7 @@ const T = zh ? {
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* noop */ } },
+  remove(k) { try { localStorage.removeItem(k); } catch (e) { /* noop */ } },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -198,12 +247,35 @@ let fontPct = Math.min(250, Math.max(60, parseInt(store.get(FONT_KEY) || '100', 
 $('btn-font-').onclick = () => { fontPct = Math.max(60, fontPct - 10); store.set(FONT_KEY, String(fontPct)); applyStyle(); };
 $('btn-font+').onclick = () => { fontPct = Math.min(250, fontPct + 10); store.set(FONT_KEY, String(fontPct)); applyStyle(); };
 
+// ── Typography (per book) ──
+const FONT_FAMILIES = {
+  system: 'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+  serif: 'Georgia, "Songti SC", "SimSun", serif',
+  sans: 'Arial, "PingFang SC", "Microsoft YaHei", sans-serif',
+};
+function loadStyle() {
+  let saved = null;
+  try { saved = JSON.parse(store.get(STYLE_KEY) || 'null'); } catch (e) { /* noop */ }
+  const out = { lineHeight: 1.6, margin: 8, font: 'system' };
+  if (!saved || typeof saved !== 'object') return out;
+  const lh = parseFloat(saved.lineHeight);
+  if (lh >= 1.2 && lh <= 2.4) out.lineHeight = lh;
+  const m = parseInt(saved.margin, 10);
+  if (!isNaN(m) && m >= 0 && m <= 20) out.margin = m;
+  if (FONT_FAMILIES[saved.font]) out.font = saved.font;
+  return out;
+}
+let type = loadStyle();
+function saveStyle() { store.set(STYLE_KEY, JSON.stringify(type)); }
+
 let view = null;
 function applyStyle() {
   if (!view || !view.renderer) return;
   const dark = theme === 'dark';
   const css = 'html{color:' + (dark ? '#d9d9d6' : '#1d1d1f') + '!important;background:' +
-    (dark ? '#16181a' : '#fbfaf7') + '!important;font-size:' + fontPct + '%!important;}' +
+    (dark ? '#16181a' : '#fbfaf7') + '!important;font-size:' + fontPct + '%!important;' +
+    'line-height:' + type.lineHeight + '!important;font-family:' + FONT_FAMILIES[type.font] + '!important;}' +
+    'body{padding-left:' + type.margin + '%!important;padding-right:' + type.margin + '%!important;}' +
     'a{color:' + (dark ? '#7fc29b' : '#2f6f4f') + '!important;}';
   try { view.renderer.setStyles(css); } catch (e) { /* noop */ }
 }
@@ -216,19 +288,33 @@ const KEYS_KEY = 'zlibx:keys:v1';
 const K = zh ? {
   prev: '上一页', next: '下一页', fontMinus: '缩小字号', fontPlus: '放大字号',
   theme: '切换主题', toc: '切换目录', begin: '跳到开头', end: '跳到结尾',
+  help: '快捷键速查表', fullscreen: '全屏沉浸',
   title: '键盘快捷键',
-  hint: '点击按键后直接按下新组合；Esc 取消，Delete 删除。浏览器保留的组合键（如 Ctrl+T）无法覆盖。',
+  hint: '点击按键后直接按下新组合；Esc 取消，Delete 删除。按 ? 查看速查表。浏览器保留的组合键（如 Ctrl+T）无法覆盖。',
   press: '按下按键…', add: '添加', reset: '恢复默认', done: '完成',
   removed: '已从「', removedEnd: '」移除该快捷键', resetDone: '已恢复默认快捷键',
   shortcuts: '自定义快捷键',
+  scopeLabel: '生效范围', scopeBook: '仅这本书', scopeGlobal: '所有书',
+  helpTitle: '快捷键速查表', helpHint: '按 Esc 关闭；在 ⌨ 面板中可以修改。', unbound: '未绑定',
+  styleTitle: '排版设置', styleHint: '仅影响当前书的显示，设置保存在浏览器里。',
+  lineHeight: '行距', margin: '页边距', fontFamily: '字体',
+  fontSystem: '系统', fontSerif: '衬线', fontSans: '无衬线',
+  progress: '点击跳转到指定位置', fullscreenTip: '全屏 / 退出全屏', styleTip: '排版设置',
 } : {
   prev: 'Previous page', next: 'Next page', fontMinus: 'Smaller font', fontPlus: 'Larger font',
   theme: 'Toggle theme', toc: 'Toggle contents', begin: 'Go to beginning', end: 'Go to end',
+  help: 'Shortcut cheat sheet', fullscreen: 'Immersive fullscreen',
   title: 'Keyboard shortcuts',
-  hint: 'Click a key, then press a new combination. Esc cancels, Delete removes. Combinations reserved by the browser (e.g. Ctrl+T) cannot be overridden.',
+  hint: 'Click a key, then press a new combination. Esc cancels, Delete removes. Press ? for the cheat sheet. Combinations reserved by the browser (e.g. Ctrl+T) cannot be overridden.',
   press: 'Press a key…', add: 'Add', reset: 'Reset to defaults', done: 'Done',
   removed: 'Removed from ', removedEnd: '', resetDone: 'Shortcuts reset to defaults',
   shortcuts: 'Customize shortcuts',
+  scopeLabel: 'Apply to', scopeBook: 'This book only', scopeGlobal: 'All books',
+  helpTitle: 'Shortcut cheat sheet', helpHint: 'Press Esc to close; edit bindings in the ⌨ panel.', unbound: 'Unbound',
+  styleTitle: 'Typography', styleHint: 'Affects this reader only; saved in this browser.',
+  lineHeight: 'Line height', margin: 'Page margin', fontFamily: 'Font family',
+  fontSystem: 'System', fontSerif: 'Serif', fontSans: 'Sans',
+  progress: 'Click to jump to a position', fullscreenTip: 'Enter / exit fullscreen', styleTip: 'Typography settings',
 };
 const ACTIONS = [
   { id: 'prev', label: K.prev, def: ['ArrowLeft', 'PageUp'] },
@@ -239,12 +325,15 @@ const ACTIONS = [
   { id: 'toc', label: K.toc, def: ['F9'] },
   { id: 'begin', label: K.begin, def: ['Home'] },
   { id: 'end', label: K.end, def: ['End'] },
+  { id: 'help', label: K.help, def: ['Shift+?'] },
+  { id: 'fullscreen', label: K.fullscreen, def: ['F'] },
 ];
 
 const COMBO_RE = /^(?:(?:Ctrl|Alt|Shift|Meta)\+)*[^+]+$/;
 function comboOf(e) {
   if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return null;
-  const k = e.key === ' ' ? 'Space' : (e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  let k = e.key === ' ' ? 'Space' : (e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  if (e.code === 'Slash' && e.shiftKey) k = '?'; // Shift+/ is ? on most layouts
   const parts = [];
   if (e.ctrlKey) parts.push('Ctrl');
   if (e.altKey) parts.push('Alt');
@@ -266,9 +355,10 @@ function defaultBindings() {
   for (const a of ACTIONS) out[a.id] = a.def.slice();
   return out;
 }
-function loadBindings() {
+const BOOK_KEYS_KEY = KEYS_KEY + ':' + BOOK_KEY;
+function loadBindings(key) {
   let saved = null;
-  try { saved = JSON.parse(store.get(KEYS_KEY) || 'null'); } catch (e) { /* noop */ }
+  try { saved = JSON.parse(store.get(key) || 'null'); } catch (e) { /* noop */ }
   const out = defaultBindings();
   if (!saved || typeof saved !== 'object') return out;
   for (const a of ACTIONS) {
@@ -281,16 +371,25 @@ function loadBindings() {
   }
   return out;
 }
-let bindings = loadBindings();
+// Edits affect this book by default; a book with no override inherits
+// the global map until the user saves or switches scope.
+let scope = 'book';
+let bindings = store.get(BOOK_KEYS_KEY) !== null
+  ? loadBindings(BOOK_KEYS_KEY)
+  : loadBindings(KEYS_KEY);
 const keyMap = new Map();
-function saveBindings() {
-  store.set(KEYS_KEY, JSON.stringify(bindings));
+function rebuildKeyMap() {
   keyMap.clear();
   for (const a of ACTIONS) {
     for (const combo of bindings[a.id] || []) if (!keyMap.has(combo)) keyMap.set(combo, a.id);
   }
 }
-saveBindings();
+function saveBindings() {
+  if (scope === 'global') store.remove(BOOK_KEYS_KEY);
+  store.set(scope === 'book' ? BOOK_KEYS_KEY : KEYS_KEY, JSON.stringify(bindings));
+  rebuildKeyMap();
+}
+rebuildKeyMap();
 
 let toastTimer = 0;
 function toast(msg) {
@@ -358,8 +457,15 @@ function endCapture() {
   btn.classList.remove('recording');
   btn.textContent = idx >= 0 ? displayCombo((bindings[id] || [])[idx] || '') : '+';
 }
-function openKeys() {
+function closeAllModals() {
   if (capture) endCapture();
+  $('keys-modal').hidden = true;
+  $('help-modal').hidden = true;
+  $('style-modal').hidden = true;
+}
+function openKeys() {
+  closeAllModals();
+  $('keys-scope').value = scope;
   renderKeys();
   $('keys-modal').hidden = false;
 }
@@ -367,15 +473,63 @@ function closeKeys() {
   if (capture) endCapture();
   $('keys-modal').hidden = true;
 }
+function renderHelp() {
+  const list = $('help-list');
+  list.textContent = '';
+  for (const a of ACTIONS) {
+    const row = document.createElement('div');
+    row.className = 'key-row';
+    const label = document.createElement('span');
+    label.textContent = a.label;
+    const wrap = document.createElement('span');
+    wrap.className = 'key-chips';
+    const keys = bindings[a.id] || [];
+    if (!keys.length) {
+      const none = document.createElement('span');
+      none.className = 'ts';
+      none.textContent = K.unbound;
+      wrap.appendChild(none);
+    } else {
+      for (const combo of keys) {
+        const s = document.createElement('span');
+        s.className = 'key-chip static';
+        s.textContent = displayCombo(combo);
+        wrap.appendChild(s);
+      }
+    }
+    row.appendChild(label);
+    row.appendChild(wrap);
+    list.appendChild(row);
+  }
+}
+function toggleHelp() {
+  if (!$('help-modal').hidden) { closeHelp(); return; }
+  closeAllModals();
+  renderHelp();
+  $('help-modal').hidden = false;
+}
+function closeHelp() { $('help-modal').hidden = true; }
 $('btn-keys').title = K.shortcuts;
 $('keys-title').textContent = K.title;
 $('keys-hint').textContent = K.hint;
 $('keys-reset').textContent = K.reset;
 $('keys-done').textContent = K.done;
+$('keys-scope-label').textContent = K.scopeLabel;
+$('keys-scope').options[0].textContent = K.scopeBook;
+$('keys-scope').options[1].textContent = K.scopeGlobal;
 $('btn-keys').onclick = openKeys;
 $('keys-close').onclick = closeKeys;
 $('keys-done').onclick = closeKeys;
 $('keys-modal').onclick = (e) => { if (e.target === $('keys-modal')) closeKeys(); };
+$('keys-scope').onchange = () => {
+  if (capture) endCapture();
+  scope = $('keys-scope').value;
+  bindings = scope === 'book' && store.get(BOOK_KEYS_KEY) === null
+    ? loadBindings(KEYS_KEY)
+    : loadBindings(scope === 'book' ? BOOK_KEYS_KEY : KEYS_KEY);
+  saveBindings();
+  renderKeys();
+};
 $('keys-reset').onclick = () => {
   if (capture) endCapture();
   bindings = defaultBindings();
@@ -383,6 +537,125 @@ $('keys-reset').onclick = () => {
   renderKeys();
   toast(K.resetDone);
 };
+$('help-title').textContent = K.helpTitle;
+$('help-hint').textContent = K.helpHint;
+$('help-done').textContent = K.done;
+$('help-close').onclick = closeHelp;
+$('help-done').onclick = closeHelp;
+$('help-modal').onclick = (e) => { if (e.target === $('help-modal')) closeHelp(); };
+
+// ── Typography panel ──
+function openStyle() {
+  closeAllModals();
+  $('style-line').value = String(type.lineHeight);
+  $('style-margin').value = String(type.margin);
+  $('style-font').value = type.font;
+  $('style-modal').hidden = false;
+}
+function closeStyle() { $('style-modal').hidden = true; }
+function applyStyleForm() {
+  type.lineHeight = parseFloat($('style-line').value);
+  type.margin = parseInt($('style-margin').value, 10);
+  type.font = $('style-font').value;
+  saveStyle();
+  applyStyle();
+}
+$('style-title').textContent = K.styleTitle;
+$('style-hint').textContent = K.styleHint;
+$('style-line-label').textContent = K.lineHeight;
+$('style-margin-label').textContent = K.margin;
+$('style-font-label').textContent = K.fontFamily;
+$('style-font').options[0].textContent = K.fontSystem;
+$('style-font').options[1].textContent = K.fontSerif;
+$('style-font').options[2].textContent = K.fontSans;
+$('style-reset').textContent = K.reset;
+$('style-done').textContent = K.done;
+$('btn-style').title = K.styleTip;
+$('btn-style').onclick = openStyle;
+$('style-close').onclick = closeStyle;
+$('style-done').onclick = closeStyle;
+$('style-modal').onclick = (e) => { if (e.target === $('style-modal')) closeStyle(); };
+$('style-line').oninput = applyStyleForm;
+$('style-margin').oninput = applyStyleForm;
+$('style-font').onchange = applyStyleForm;
+$('style-reset').onclick = () => {
+  type = { lineHeight: 1.6, margin: 8, font: 'system' };
+  saveStyle();
+  applyStyle();
+  openStyle();
+  toast(K.resetDone);
+};
+
+// ── Clickable progress bar ──
+let progressFraction = 0;
+let scrubbing = false;
+function setProgress(f) {
+  progressFraction = Math.max(0, Math.min(1, f));
+  const pct = Math.round(progressFraction * 100);
+  $('progress-fill').style.width = pct + '%';
+  $('where').textContent = pct + '%';
+  $('progress').setAttribute('aria-valuenow', String(pct));
+}
+function jumpTo(f) {
+  setProgress(f);
+  if (view && view.goToFraction) {
+    try { view.goToFraction(progressFraction); } catch (e) { /* noop */ }
+  }
+}
+function fractionAt(clientX) {
+  const r = $('progress').getBoundingClientRect();
+  return r.width ? (clientX - r.left) / r.width : 0;
+}
+$('progress').title = K.progress;
+$('progress').addEventListener('pointerdown', (e) => {
+  if (e.button !== undefined && e.button !== 0) return;
+  scrubbing = true;
+  const el = $('progress');
+  if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (err) { /* noop */ } }
+  setProgress(fractionAt(e.clientX));
+  e.preventDefault();
+});
+$('progress').addEventListener('pointermove', (e) => {
+  if (scrubbing) setProgress(fractionAt(e.clientX));
+});
+$('progress').addEventListener('pointerup', (e) => {
+  if (!scrubbing) return;
+  scrubbing = false;
+  const el = $('progress');
+  if (el.releasePointerCapture) { try { el.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ } }
+  jumpTo(fractionAt(e.clientX));
+});
+$('progress').addEventListener('pointercancel', () => { scrubbing = false; });
+
+// ── Fullscreen with auto-hiding chrome ──
+$('btn-fullscreen').title = K.fullscreenTip;
+$('btn-fullscreen').onclick = toggleFullscreen;
+function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      const p = document.exitFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    } else {
+      const p = document.documentElement.requestFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    }
+  } catch (e) { /* noop */ }
+}
+let idleTimer = 0;
+function wakeChrome() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  if (!document.fullscreenElement) return;
+  idleTimer = setTimeout(() => {
+    if (document.fullscreenElement && !capture &&
+        $('keys-modal').hidden && $('help-modal').hidden && $('style-modal').hidden)
+      document.body.classList.add('idle');
+  }, 3000);
+}
+document.addEventListener('mousemove', wakeChrome);
+document.addEventListener('pointerdown', wakeChrome);
+document.addEventListener('fullscreenchange', wakeChrome);
+wakeChrome();
 
 // ── Paging ──
 const prev = () => view && view.prev();
@@ -397,11 +670,26 @@ function runAction(id) {
     case 'font+': $('btn-font+').click(); break;
     case 'theme': $('btn-theme').click(); break;
     case 'toc': $('btn-toc').click(); break;
-    case 'begin': if (view && view.goToFraction) view.goToFraction(0); break;
-    case 'end': if (view && view.goToFraction) view.goToFraction(1); break;
+    case 'begin': jumpTo(0); break;
+    case 'end': jumpTo(1); break;
+    case 'help': toggleHelp(); break;
+    case 'fullscreen': toggleFullscreen(); break;
   }
 }
 function onKey(e) {
+  wakeChrome();
+  if (e.target === $('progress')) {
+    const step = e.shiftKey ? 0.1 : 0.01;
+    let f = progressFraction;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') f -= step;
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') f += step;
+    else if (e.key === 'Home') f = 0;
+    else if (e.key === 'End') f = 1;
+    else return;
+    e.preventDefault(); e.stopPropagation();
+    jumpTo(f);
+    return;
+  }
   if (capture) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endCapture(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -422,9 +710,17 @@ function onKey(e) {
     renderKeys();
     return;
   }
+  if (!$('help-modal').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeHelp(); }
+    return;
+  }
   if (!$('keys-modal').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeKeys(); }
     return; // settings open: never turn pages underneath the dialog
+  }
+  if (!$('style-modal').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeStyle(); }
+    return;
   }
   const id = keyMap.get(comboOf(e));
   if (!id) return;
@@ -601,7 +897,7 @@ function makeView() {
   v.addEventListener('relocate', (e) => {
     const d = e.detail || {};
     if (d.cfi) store.set(POS_KEY, d.cfi);
-    if (typeof d.fraction === 'number') $('where').textContent = Math.round(d.fraction * 100) + '%';
+    if (typeof d.fraction === 'number') setProgress(d.fraction);
   });
   v.addEventListener('load', (e) => {
     // Shortcuts must also work while focus is inside the book iframe.

@@ -57,16 +57,14 @@ import 'widgets/search_mode_selector.dart';
 class SearchExecutionController extends ChangeNotifier {
   SearchExecutionController({
     required WidgetRef ref,
-    required TextEditingController searchController,
-    required SearchFilters filters,
+    required this.searchController,
+    required this.filters,
     required BookSource initialSource,
     required int? initialCategoryId,
     required String? initialCategoryName,
     required SearchField? initialField,
     required void Function(String query) onRememberSearch,
   })  : _ref = ref,
-        searchController = searchController,
-        filters = filters,
         _source = initialSource,
         _field = initialField,
         _onRememberSearch = onRememberSearch {
@@ -282,7 +280,7 @@ class SearchExecutionController extends ChangeNotifier {
             _source == BookSource.zlibrary && _mode == SearchMode.general,
       ),
     );
-    if (result == null || _disposed) return;
+    if (result == null || _disposed || !context.mounted) return;
     filters.applyFrom(result, mode: _mode);
     applyFilterChange(context);
   }

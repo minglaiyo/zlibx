@@ -157,7 +157,7 @@ class WebService extends ChangeNotifier {
     _routes.clearPathCache();
     _strings = strings;
     _palette = palette;
-    _renderer.update(strings: strings, palette: palette);
+    _renderer.replace(strings: strings, palette: palette);
     _onRequestDownload = onRequestDownload;
     HttpServer server;
     try {

@@ -30,6 +30,14 @@ class WebPageRenderer {
     if (palette != null) _palette = palette;
   }
 
+  /// Set both unconditionally (called by the service on start, which
+  /// always provides both: a null palette clears back to the default
+  /// two-scheme CSS, matching the pre-split `_palette = palette`).
+  void replace({required WebPageStrings strings, WebPalette? palette}) {
+    _strings = strings;
+    _palette = palette;
+  }
+
   WebEntry entryFromFile(WebSnapshot snapshot, int index) {
     final f = snapshot.files[index];
     return WebEntry(

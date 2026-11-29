@@ -10,6 +10,7 @@ import 'backup/backup_boxes.dart';
 import 'backup/backup_crypto.dart';
 import 'backup/backup_exceptions.dart';
 import 'backup/secret_store.dart';
+import 'external_download.dart';
 import 'hive_service.dart';
 
 export 'backup/backup_boxes.dart';

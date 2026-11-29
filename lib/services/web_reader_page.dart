@@ -4,9 +4,11 @@
 // (unlike the plain-HTML home page). It loads the vendored foliate-js
 // `view.js` from /reader-assets/, fetches the book bytes from
 // /book/<index>, and provides the UI: table-of-contents sidebar, prev /
-// next paging with arrow keys, saved position, font size and a
-// light / dark theme. Position and settings live in the browser's
-// localStorage, keyed per book.
+// next paging, saved position, font size and a light / dark theme.
+// Paging and the other reader actions are driven by user-configurable
+// keyboard shortcuts (⌨ button): click a key, press a new combination,
+// and it is persisted in localStorage. Position and settings live in
+// the browser's localStorage, keyed per book.
 //
 // Large books: the page does NOT download the whole file before showing
 // anything. A 1-byte Range probe finds the size; big epub / cbz / mobi
@@ -70,11 +72,33 @@ String buildReaderPage({
   foliate-view { display: block; width: 100%; height: 100%; }
   #foot { display: flex; align-items: center; justify-content: space-between;
     padding: 4px 12px; font-size: 12px; background: var(--bar); border-top: 1px solid var(--line); }
+  /* ── Shortcut settings ── */
+  .modal { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center;
+    justify-content: center; padding: 16px; background: rgba(0,0,0,.45); }
+  .modal[hidden] { display: none; }
+  .sheet { width: min(560px, 100%); max-height: 86vh; overflow: auto; padding: 16px 18px;
+    background: var(--bar); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .sheet-head button { padding: 0 8px; font-size: 20px; line-height: 1.3; }
+  .hint { margin: 6px 0 12px; font-size: 12px; opacity: .72; line-height: 1.5; }
+  .key-row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .key-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .key-chip, .key-add { padding: 3px 9px; font-size: 12px; min-width: 34px; }
+  .key-chip.recording, .key-add.recording { border-color: var(--accent); color: var(--accent); }
+  .sheet-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  #toast { position: fixed; z-index: 30; left: 50%; bottom: 46px; transform: translateX(-50%);
+    max-width: 80vw; padding: 8px 14px; border-radius: 8px; font-size: 13px;
+    background: var(--bar); color: var(--fg); border: 1px solid var(--line);
+    box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  #toast[hidden] { display: none; }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="bar">
+    <button id="btn-keys" title="Shortcuts">⌨</button>
     <button id="btn-toc" title="Contents">☰</button>
     <div class="title">${escapeHtml(title)}</div>
     <button id="btn-font-" title="A−">A−</button>
@@ -91,6 +115,17 @@ String buildReaderPage({
   </div>
   <div id="foot"><span id="where"></span><a href="/" style="color:var(--accent)">⌂</a></div>
 </div>
+<div id="keys-modal" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><strong id="keys-title"></strong><button id="keys-close" title="Close">×</button></div>
+    <p class="hint" id="keys-hint"></p>
+    <div id="keys-list"></div>
+    <div class="sheet-foot">
+      <button id="keys-reset"></button><button id="keys-done"></button>
+    </div>
+  </div>
+</div>
+<div id="toast" hidden></div>
 <script>window.__ZLIBX = { url: ${_jsString('/book/$index')}, key: ${_jsString(bookKey)} };</script>
 <script type="module">
 $_readerScript
@@ -173,16 +208,232 @@ function applyStyle() {
   try { view.renderer.setStyles(css); } catch (e) { /* noop */ }
 }
 
+// ── Customizable keyboard shortcuts ──
+// Stored as { actionId: ["Ctrl+K", ...] } in localStorage. An action
+// may have several keys; one key always belongs to at most one action
+// (binding it elsewhere removes the earlier assignment).
+const KEYS_KEY = 'zlibx:keys:v1';
+const K = zh ? {
+  prev: '上一页', next: '下一页', fontMinus: '缩小字号', fontPlus: '放大字号',
+  theme: '切换主题', toc: '切换目录', begin: '跳到开头', end: '跳到结尾',
+  title: '键盘快捷键',
+  hint: '点击按键后直接按下新组合；Esc 取消，Delete 删除。浏览器保留的组合键（如 Ctrl+T）无法覆盖。',
+  press: '按下按键…', add: '添加', reset: '恢复默认', done: '完成',
+  removed: '已从「', removedEnd: '」移除该快捷键', resetDone: '已恢复默认快捷键',
+  shortcuts: '自定义快捷键',
+} : {
+  prev: 'Previous page', next: 'Next page', fontMinus: 'Smaller font', fontPlus: 'Larger font',
+  theme: 'Toggle theme', toc: 'Toggle contents', begin: 'Go to beginning', end: 'Go to end',
+  title: 'Keyboard shortcuts',
+  hint: 'Click a key, then press a new combination. Esc cancels, Delete removes. Combinations reserved by the browser (e.g. Ctrl+T) cannot be overridden.',
+  press: 'Press a key…', add: 'Add', reset: 'Reset to defaults', done: 'Done',
+  removed: 'Removed from ', removedEnd: '', resetDone: 'Shortcuts reset to defaults',
+  shortcuts: 'Customize shortcuts',
+};
+const ACTIONS = [
+  { id: 'prev', label: K.prev, def: ['ArrowLeft', 'PageUp'] },
+  { id: 'next', label: K.next, def: ['ArrowRight', 'PageDown', 'Space'] },
+  { id: 'font-', label: K.fontMinus, def: ['-'] },
+  { id: 'font+', label: K.fontPlus, def: ['='] },
+  { id: 'theme', label: K.theme, def: ['T'] },
+  { id: 'toc', label: K.toc, def: ['F9'] },
+  { id: 'begin', label: K.begin, def: ['Home'] },
+  { id: 'end', label: K.end, def: ['End'] },
+];
+
+const COMBO_RE = /^(?:(?:Ctrl|Alt|Shift|Meta)\+)*[^+]+$/;
+function comboOf(e) {
+  if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return null;
+  const k = e.key === ' ' ? 'Space' : (e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  const parts = [];
+  if (e.ctrlKey) parts.push('Ctrl');
+  if (e.altKey) parts.push('Alt');
+  if (e.shiftKey) parts.push('Shift');
+  if (e.metaKey) parts.push('Meta');
+  parts.push(k);
+  return parts.join('+');
+}
+function displayCombo(combo) {
+  const names = {
+    ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
+    PageUp: 'PgUp', PageDown: 'PgDn', Space: zh ? '空格' : 'Space',
+    Escape: 'Esc', Meta: 'Win', Delete: 'Del',
+  };
+  return combo.split('+').map((p) => names[p] || p).join('+');
+}
+function defaultBindings() {
+  const out = {};
+  for (const a of ACTIONS) out[a.id] = a.def.slice();
+  return out;
+}
+function loadBindings() {
+  let saved = null;
+  try { saved = JSON.parse(store.get(KEYS_KEY) || 'null'); } catch (e) { /* noop */ }
+  const out = defaultBindings();
+  if (!saved || typeof saved !== 'object') return out;
+  for (const a of ACTIONS) {
+    const v = saved[a.id];
+    if (v === undefined) continue;
+    // Explicit [] means "unbound"; malformed entries fall back to [].
+    out[a.id] = Array.isArray(v)
+      ? v.filter((x) => typeof x === 'string' && COMBO_RE.test(x)).slice(0, 8)
+      : [];
+  }
+  return out;
+}
+let bindings = loadBindings();
+const keyMap = new Map();
+function saveBindings() {
+  store.set(KEYS_KEY, JSON.stringify(bindings));
+  keyMap.clear();
+  for (const a of ACTIONS) {
+    for (const combo of bindings[a.id] || []) if (!keyMap.has(combo)) keyMap.set(combo, a.id);
+  }
+}
+saveBindings();
+
+let toastTimer = 0;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
+}
+function setBinding(id, idx, combo) {
+  let removedFrom = null;
+  for (const a of ACTIONS) {
+    const i = (bindings[a.id] || []).indexOf(combo);
+    if (i < 0) continue;
+    bindings[a.id].splice(i, 1);
+    if (a.id === id && idx > i) idx--;
+    else if (a.id !== id) removedFrom = a.label;
+  }
+  const target = bindings[id];
+  if (idx >= 0 && idx < target.length) target[idx] = combo;
+  else target.push(combo);
+  saveBindings();
+  if (removedFrom) toast(K.removed + removedFrom + K.removedEnd);
+}
+
+let capture = null; // { id, idx, btn } — idx -1 means "add a new key"
+function renderKeys() {
+  const list = $('keys-list');
+  list.textContent = '';
+  for (const a of ACTIONS) {
+    const row = document.createElement('div');
+    row.className = 'key-row';
+    const label = document.createElement('span');
+    label.textContent = a.label;
+    const wrap = document.createElement('span');
+    wrap.className = 'key-chips';
+    (bindings[a.id] || []).forEach((combo, idx) => {
+      const b = document.createElement('button');
+      b.className = 'key-chip';
+      b.textContent = displayCombo(combo);
+      b.onclick = () => startCapture(a.id, idx, b);
+      wrap.appendChild(b);
+    });
+    const add = document.createElement('button');
+    add.className = 'key-add';
+    add.textContent = '+';
+    add.title = K.add;
+    add.onclick = () => startCapture(a.id, -1, add);
+    wrap.appendChild(add);
+    row.appendChild(label);
+    row.appendChild(wrap);
+    list.appendChild(row);
+  }
+}
+function startCapture(id, idx, btn) {
+  if (capture) endCapture(); // restores the previously clicked button
+  capture = { id, idx, btn };
+  btn.classList.add('recording');
+  btn.textContent = K.press;
+}
+function endCapture() {
+  if (!capture) return;
+  const { btn, id, idx } = capture;
+  capture = null;
+  btn.classList.remove('recording');
+  btn.textContent = idx >= 0 ? displayCombo((bindings[id] || [])[idx] || '') : '+';
+}
+function openKeys() {
+  if (capture) endCapture();
+  renderKeys();
+  $('keys-modal').hidden = false;
+}
+function closeKeys() {
+  if (capture) endCapture();
+  $('keys-modal').hidden = true;
+}
+$('btn-keys').title = K.shortcuts;
+$('keys-title').textContent = K.title;
+$('keys-hint').textContent = K.hint;
+$('keys-reset').textContent = K.reset;
+$('keys-done').textContent = K.done;
+$('btn-keys').onclick = openKeys;
+$('keys-close').onclick = closeKeys;
+$('keys-done').onclick = closeKeys;
+$('keys-modal').onclick = (e) => { if (e.target === $('keys-modal')) closeKeys(); };
+$('keys-reset').onclick = () => {
+  if (capture) endCapture();
+  bindings = defaultBindings();
+  saveBindings();
+  renderKeys();
+  toast(K.resetDone);
+};
+
 // ── Paging ──
 const prev = () => view && view.prev();
 const next = () => view && view.next();
 $('btn-prev').onclick = prev;
 $('btn-next').onclick = next;
-const onKey = (e) => {
-  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
-  else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); next(); }
-};
-addEventListener('keydown', onKey);
+function runAction(id) {
+  switch (id) {
+    case 'prev': prev(); break;
+    case 'next': next(); break;
+    case 'font-': $('btn-font-').click(); break;
+    case 'font+': $('btn-font+').click(); break;
+    case 'theme': $('btn-theme').click(); break;
+    case 'toc': $('btn-toc').click(); break;
+    case 'begin': if (view && view.goToFraction) view.goToFraction(0); break;
+    case 'end': if (view && view.goToFraction) view.goToFraction(1); break;
+  }
+}
+function onKey(e) {
+  if (capture) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endCapture(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault(); e.stopPropagation();
+      const { id, idx } = capture;
+      if (idx >= 0 && bindings[id]) bindings[id].splice(idx, 1);
+      saveBindings();
+      endCapture();
+      renderKeys();
+      return;
+    }
+    const combo = comboOf(e);
+    if (!combo) return; // a modifier on its own: keep waiting
+    e.preventDefault(); e.stopPropagation();
+    const { id, idx } = capture;
+    setBinding(id, idx, combo);
+    endCapture();
+    renderKeys();
+    return;
+  }
+  if (!$('keys-modal').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeKeys(); }
+    return; // settings open: never turn pages underneath the dialog
+  }
+  const id = keyMap.get(comboOf(e));
+  if (!id) return;
+  e.preventDefault();
+  e.stopPropagation();
+  runAction(id);
+}
+// Capture phase: our bindings win over any listener inside foliate-js.
+addEventListener('keydown', onKey, true);
 
 // ── Contents ──
 $('btn-toc').onclick = () => { $('toc').hidden = !$('toc').hidden; };
@@ -353,9 +604,9 @@ function makeView() {
     if (typeof d.fraction === 'number') $('where').textContent = Math.round(d.fraction * 100) + '%';
   });
   v.addEventListener('load', (e) => {
-    // Arrow keys must also work while focus is inside the book iframe.
+    // Shortcuts must also work while focus is inside the book iframe.
     const doc = e.detail && e.detail.doc;
-    if (doc) doc.addEventListener('keydown', onKey);
+    if (doc) doc.addEventListener('keydown', onKey, true);
   });
   view = v;
   return v;

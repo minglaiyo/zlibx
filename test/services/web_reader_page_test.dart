@@ -87,7 +87,9 @@ void main() {
       expect(page, contains('document.addEventListener(\'fullscreenchange\''));
       expect(page, contains('const CHROME_EDGE = 56'));
       expect(page, contains('function revealChrome()'));
-      expect(page, contains('function keepChromeVisible()'));
+      expect(page, contains('function hideChromeSoon(delay = 600)'));
+      expect(page, contains('function pointerAtEdge()'));
+      expect(page, contains('movement in the middle cannot keep pushing the deadline back'));
       // Paging shortcuts and clicks on the page must not wake the bars.
       expect(page, isNot(contains('function wakeChrome')));
       expect(page, contains('// Deliberately do not reveal the chrome here'));

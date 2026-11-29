@@ -352,6 +352,7 @@ const K = zh ? {
   noteTip: '点击侧栏条目只预览内容，不会跳转页面。', annotate: '＋ 标注',
   notePlaceholder: '写点批注（可留空）', noteSave: '保存', noteCancel: '取消',
   noteAdded: '已添加标注', noteDeleted: '已删除标注', noteDelete: '删除标注',
+  noteHint: '沉浸模式下点旁批不会显示界面；按 ← → 翻页',
 } : {
   prev: 'Previous page', next: 'Next page', fontMinus: 'Smaller font', fontPlus: 'Larger font',
   theme: 'Toggle theme', toc: 'Toggle contents', begin: 'Go to beginning', end: 'Go to end',
@@ -372,6 +373,7 @@ const K = zh ? {
   noteTip: 'Clicking a list item previews its content only — it never jumps to another page.',
   annotate: '＋ Note', notePlaceholder: 'Add a note (optional)', noteSave: 'Save', noteCancel: 'Cancel',
   noteAdded: 'Annotation added', noteDeleted: 'Annotation deleted', noteDelete: 'Delete annotation',
+  noteHint: 'Tapping a marginal note stays hidden in immersive mode; use ← → to page',
 };
 const ACTIONS = [
   { id: 'prev', label: K.prev, def: ['ArrowLeft', 'PageUp'] },
@@ -697,6 +699,90 @@ function showNotePop(note, rect) {
   pop.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
 }
 function closeNotePop() { $('note-pop').hidden = true; }
+
+// ── In-book marginal notes (旁批 / footnotes) ──
+// Annotated classics embed inline note links (epub:type="noteref", or anchors
+// whose text starts with 旁批). foliate-js navigates to the note section on
+// click; instead we cancel that navigation and show the note text in place.
+function isMarginalLink(a) {
+  if (!a) return false;
+  const type = (a.getAttribute('epub:type') || '').toLowerCase();
+  if (/\b(noteref|footnote|annotation|note)\b/.test(type)) return true;
+  if (a.getAttribute('role') === 'doc-noteref') return true;
+  const cls = (a.className || '').toLowerCase();
+  if (/(note|annotation|marginal|旁批)/.test(cls)) return true;
+  return /^旁批/.test((a.textContent || '').trim());
+}
+function noteTextFrom(el) {
+  if (!el) return '';
+  // Prefer a dedicated note body when the target wraps a heading/label.
+  const inner = el.querySelector && el.querySelector('.note-text, .annotation, p, div');
+  const src = inner && inner.textContent.trim() ? inner : el;
+  return (src.textContent || '').replace(/\s+/g, ' ').trim();
+}
+function resolveNoteAnchor(book, href, doc) {
+  if (!book || !book.resolveHref || !href) return null;
+  try {
+    const resolved = book.resolveHref(href);
+    if (!resolved) return null;
+    // Same section as the clicked document: resolve straight into its DOM.
+    if (doc && resolved.index === docIndex.get(doc) && typeof resolved.anchor === 'function') {
+      const el = resolved.anchor(doc);
+      if (el) return el;
+    }
+    return { index: resolved.index, anchor: resolved.anchor };
+  } catch (e) { return null; }
+}
+async function loadSectionDoc(book, index) {
+  if (!book || index === undefined || index === null) return null;
+  const sec = book.sections && book.sections[index];
+  if (!sec) return null;
+  try {
+    if (book.loadDocument) return await book.loadDocument(sec);
+  } catch (e) { /* noop */ }
+  try {
+    if (book.loadText) {
+      const raw = await book.loadText(sec.href);
+      return new DOMParser().parseFromString(raw, 'text/html');
+    }
+  } catch (e) { /* noop */ }
+  return null;
+}
+async function fetchNoteText(href, a) {
+  const label = (a && (a.getAttribute('title') || a.getAttribute('aria-label'))) || '';
+  const book = view && view.book;
+  try {
+    const [path, hash] = String(href || '').split('#');
+    const doc = a && a.ownerDocument;
+    const fullHref = hash ? path + '#' + hash : path;
+    const r = resolveNoteAnchor(book, fullHref, doc);
+    if (r && r.nodeType) return noteTextFrom(r) || label;
+    if (r && book) {
+      const target = await loadSectionDoc(book, r.index);
+      if (target && typeof r.anchor === 'function') {
+        const el = r.anchor(target);
+        if (el) return noteTextFrom(el) || label;
+      }
+    }
+  } catch (e) { /* noop */ }
+  return label;
+}
+function onBookLink(e) {
+  const d = e.detail || {};
+  const a = d.a;
+  if (!isMarginalLink(a)) return; // normal TOC / chapter links navigate as before
+  e.preventDefault();             // foliate will NOT call goTo()
+  closeKeys(); closeHelp(); closeStyle();
+  const doc = a.ownerDocument;
+  const rect = rectInPage(a.getBoundingClientRect(), doc);
+  const chip = (a.textContent || '').replace(/\s+/g, ' ').trim();
+  // Show the chip text immediately, then refine with the note's full text.
+  showNotePop({ note: chip, text: '' }, rect);
+  fetchNoteText(d.href, a).then((body) => {
+    if (body && body !== chip) showNotePop({ note: body, text: chip }, rect);
+  });
+}
+
 function renderNotes() {
   const box = $('notes');
   box.textContent = '';
@@ -803,6 +889,9 @@ function drawStoredNotes() {
 $('btn-notes').title = K.notes;
 $('sel-note').onclick = openNoteModal;
 $('note-pop-close').onclick = closeNotePop;
+document.addEventListener('pointerdown', (e) => {
+  if (!$('note-pop').hidden && !e.target.closest('#note-pop') && !isMarginalLink(e.target)) closeNotePop();
+});
 $('note-modal').onclick = (e) => { if (e.target === $('note-modal')) closeNoteModal(); };
 $('note-close').onclick = closeNoteModal;
 $('note-cancel').onclick = closeNoteModal;
@@ -1218,6 +1307,7 @@ function makeView() {
     if (typeof d.fraction === 'number') setProgress(d.fraction);
     drawStoredNotes();
   });
+  v.addEventListener('link', onBookLink);
   v.addEventListener('load', (e) => {
     // Shortcuts must also work while focus is inside the book iframe.
     const doc = e.detail && e.detail.doc;

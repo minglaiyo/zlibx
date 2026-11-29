@@ -6,7 +6,9 @@
 // /book/<index>, and provides the UI: table-of-contents sidebar, prev /
 // next paging, a clickable progress bar, saved position, font size,
 // typography (line height / margin / font family) and a light / dark
-// theme. Fullscreen hides the chrome after a few seconds of inactivity.
+// theme. In fullscreen the chrome is hidden immediately; paging (keys or
+// clicks on the page) never reveals it — only moving the pointer to the
+// top/bottom edge or using a control does, then it auto-hides again.
 // Reader actions are driven by user-configurable keyboard shortcuts
 // (⌨ button); ? shows a cheat sheet of the current bindings. Shortcuts
 // can be edited per book or for all books. Position and settings live
@@ -72,10 +74,14 @@ String buildReaderPage({
     justify-content: center; padding: 24px; text-align: center; line-height: 1.6; }
   #status[hidden] { display: none; }
   foliate-view { display: block; width: 100%; height: 100%; }
-  #bar, #foot { transition: opacity .25s; }
+  #bar, #foot { max-height: 80px; overflow: hidden;
+    transition: opacity .2s, max-height .2s, padding .2s, border-width .2s; }
   #foot { display: flex; align-items: center; gap: 12px;
     padding: 4px 12px; font-size: 12px; background: var(--bar); border-top: 1px solid var(--line); }
-  body.idle #bar, body.idle #foot { opacity: 0; pointer-events: none; }
+  /* Fullscreen stays clean while reading: the bars collapse completely
+     instead of leaving empty strips, and paging never brings them back. */
+  body.idle #bar, body.idle #foot { opacity: 0; pointer-events: none;
+    max-height: 0; padding-top: 0; padding-bottom: 0; border-width: 0; }
   #progress { position: relative; flex: 1; height: 18px; border-radius: 9px; cursor: pointer;
     display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; overflow: hidden; }
   #progress:hover { background: var(--line); }
@@ -300,6 +306,7 @@ const K = zh ? {
   lineHeight: '行距', margin: '页边距', fontFamily: '字体',
   fontSystem: '系统', fontSerif: '衬线', fontSans: '无衬线',
   progress: '点击跳转到指定位置', fullscreenTip: '全屏 / 退出全屏', styleTip: '排版设置',
+  fullscreenHint: '沉浸模式：鼠标移到屏幕顶部或底部可显示工具栏，翻页不会显示',
 } : {
   prev: 'Previous page', next: 'Next page', fontMinus: 'Smaller font', fontPlus: 'Larger font',
   theme: 'Toggle theme', toc: 'Toggle contents', begin: 'Go to beginning', end: 'Go to end',
@@ -315,6 +322,7 @@ const K = zh ? {
   lineHeight: 'Line height', margin: 'Page margin', fontFamily: 'Font family',
   fontSystem: 'System', fontSerif: 'Serif', fontSans: 'Sans',
   progress: 'Click to jump to a position', fullscreenTip: 'Enter / exit fullscreen', styleTip: 'Typography settings',
+  fullscreenHint: 'Immersive mode: move the pointer to the top or bottom edge to show controls; paging keeps them hidden',
 };
 const ACTIONS = [
   { id: 'prev', label: K.prev, def: ['ArrowLeft', 'PageUp'] },
@@ -468,10 +476,12 @@ function openKeys() {
   $('keys-scope').value = scope;
   renderKeys();
   $('keys-modal').hidden = false;
+  revealChrome();
 }
 function closeKeys() {
   if (capture) endCapture();
   $('keys-modal').hidden = true;
+  releaseChrome();
 }
 function renderHelp() {
   const list = $('help-list');
@@ -507,8 +517,9 @@ function toggleHelp() {
   closeAllModals();
   renderHelp();
   $('help-modal').hidden = false;
+  revealChrome();
 }
-function closeHelp() { $('help-modal').hidden = true; }
+function closeHelp() { $('help-modal').hidden = true; releaseChrome(); }
 $('btn-keys').title = K.shortcuts;
 $('keys-title').textContent = K.title;
 $('keys-hint').textContent = K.hint;
@@ -551,8 +562,9 @@ function openStyle() {
   $('style-margin').value = String(type.margin);
   $('style-font').value = type.font;
   $('style-modal').hidden = false;
+  revealChrome();
 }
-function closeStyle() { $('style-modal').hidden = true; }
+function closeStyle() { $('style-modal').hidden = true; releaseChrome(); }
 function applyStyleForm() {
   type.lineHeight = parseFloat($('style-line').value);
   type.margin = parseInt($('style-margin').value, 10);
@@ -642,20 +654,71 @@ function toggleFullscreen() {
   } catch (e) { /* noop */ }
 }
 let idleTimer = 0;
-function wakeChrome() {
-  document.body.classList.remove('idle');
+let lastPointerY = -1;
+let fullscreenHintShown = false;
+const CHROME_EDGE = 56; // px: pointer near top/bottom reveals the controls
+const inFullscreen = () => !!document.fullscreenElement;
+const anyModalOpen = () =>
+  !$('keys-modal').hidden || !$('help-modal').hidden || !$('style-modal').hidden;
+function isChromeTarget(el) {
+  return !!(el && el.closest && el.closest('#bar, #foot'));
+}
+function keepChromeVisible() {
+  const active = document.activeElement;
+  let focusVisible = false; // Tab focus only, not a click on a button
+  if (isChromeTarget(active) && active.matches) {
+    try { focusVisible = active.matches(':focus-visible'); } catch (e) { /* noop */ }
+  }
+  return capture || anyModalOpen() || focusVisible ||
+    (lastPointerY >= 0 &&
+      (lastPointerY <= CHROME_EDGE || lastPointerY >= innerHeight - CHROME_EDGE));
+}
+function revealChrome() {
   clearTimeout(idleTimer);
-  if (!document.fullscreenElement) return;
+  document.body.classList.remove('idle');
+  if (!inFullscreen()) return;
   idleTimer = setTimeout(() => {
-    if (document.fullscreenElement && !capture &&
-        $('keys-modal').hidden && $('help-modal').hidden && $('style-modal').hidden)
-      document.body.classList.add('idle');
+    if (inFullscreen() && !keepChromeVisible()) document.body.classList.add('idle');
   }, 3000);
 }
-document.addEventListener('mousemove', wakeChrome);
-document.addEventListener('pointerdown', wakeChrome);
-document.addEventListener('fullscreenchange', wakeChrome);
-wakeChrome();
+function releaseChrome() {
+  if (!inFullscreen()) return;
+  if (keepChromeVisible()) return;
+  revealChrome(); // re-arm a short timer instead of leaving the bars up forever
+}
+document.addEventListener('mousemove', (e) => {
+  lastPointerY = e.clientY;
+  if (!inFullscreen()) {
+    clearTimeout(idleTimer);
+    document.body.classList.remove('idle');
+    return;
+  }
+  const atEdge = e.clientY <= CHROME_EDGE || e.clientY >= innerHeight - CHROME_EDGE;
+  if (atEdge) revealChrome();            // deliberate peek at the controls
+  else if (!document.body.classList.contains('idle')) revealChrome(); // re-arm hide
+});
+document.addEventListener('pointerdown', (e) => {
+  // Clicking the page to turn a page must NOT reveal the chrome.
+  if (inFullscreen() && (isChromeTarget(e.target) || anyModalOpen())) revealChrome();
+});
+document.addEventListener('focusin', (e) => {
+  if (isChromeTarget(e.target) || anyModalOpen()) revealChrome();
+});
+document.addEventListener('fullscreenchange', () => {
+  clearTimeout(idleTimer);
+  lastPointerY = -1;
+  if (inFullscreen()) {
+    // Enter immersive mode: hide at once, except while a dialog is open.
+    if (!capture && !anyModalOpen()) document.body.classList.add('idle');
+    if (!fullscreenHintShown) {
+      fullscreenHintShown = true;
+      toast(K.fullscreenHint);
+    }
+  } else {
+    document.body.classList.remove('idle');
+  }
+});
+document.body.classList.remove('idle');
 
 // ── Paging ──
 const prev = () => view && view.prev();
@@ -677,7 +740,8 @@ function runAction(id) {
   }
 }
 function onKey(e) {
-  wakeChrome();
+  // Deliberately do not reveal the chrome here: paging shortcuts must
+  // stay invisible in immersive mode even while the page is turning.
   if (e.target === $('progress')) {
     const step = e.shiftKey ? 0.1 : 0.01;
     let f = progressFraction;

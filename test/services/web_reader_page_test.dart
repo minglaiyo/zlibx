@@ -123,4 +123,20 @@ void main() {
       expect(page, contains('d.draw(Overlayer.highlight, { color })'));
     });
   });
+
+  group('in-book marginal notes', () {
+    test('cancels foliate navigation so marginal links never jump pages', () {
+      expect(page, contains("v.addEventListener('link', onBookLink)"));
+      expect(page, contains('if (!isMarginalLink(a)) return; // normal TOC / chapter links navigate as before'));
+      expect(page, contains('e.preventDefault();             // foliate will NOT call goTo()'));
+    });
+
+    test('recognizes noteref and 旁批 links and previews their text in place', () {
+      expect(page, contains("if (/\\b(noteref|footnote|annotation|note)\\b/.test(type)) return true;"));
+      expect(page, contains("return /^旁批/.test((a.textContent || '').trim());"));
+      expect(page, contains('resolveNoteAnchor(book, fullHref, doc)'));
+      expect(page, contains('showNotePop({ note: chip, text: \'\' }, rect)'));
+      expect(page, contains("if (body && body !== chip) showNotePop({ note: body, text: chip }, rect);"));
+    });
+  });
 }

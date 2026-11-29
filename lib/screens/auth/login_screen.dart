@@ -8,7 +8,6 @@ import '../../providers/auth_provider.dart';
 import '../../providers/domain_provider.dart';
 import '../../providers/update_provider.dart';
 import '../../routes/app_routes.dart';
-import '../../services/cookie_import.dart';
 import '../../utils/app_snack.dart';
 import '../../widgets/domain_selector.dart';
 import '../../widgets/loading_widget.dart';
@@ -16,6 +15,8 @@ import '../../widgets/mirror_trust_dialog.dart';
 import '../../widgets/update_dialog.dart';
 import 'login_failure.dart';
 import 'widgets/account_manager_sheet.dart';
+import 'widgets/login_branding.dart';
+import 'widgets/login_dialogs.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   final bool addAccountMode;
@@ -149,7 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final failureKind = classifyLoginFailure(error);
       if (failureKind == LoginFailureKind.network) {
         // 线路被拦截 / 连接失败 —— 不是账号密码问题，提示切换线路。
-        await _showLineFailureDialog(error == 'cf_blocked');
+        await showLineFailureDialog(context, cfBlocked: error == 'cf_blocked');
       } else {
         final l10n = AppLocalizations.of(context)!;
         final String content;
@@ -188,39 +189,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  /// 线路失败弹窗：确认「切换线路」后接线路选择弹窗。await 链式
-  /// 写法让 use_build_context_synchronously 能看到 mounted 守卫
-  ///（.then 回调里的 context 使用分析器不认）。
-  Future<void> _showLineFailureDialog(bool cfBlocked) async {
-    final l10n = AppLocalizations.of(context)!;
-    await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.lineUnavailable),
-        content: Text(
-          cfBlocked ? l10n.loginLineBlockedCf : l10n.loginLineConnectFailed,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n.close),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n.switchLine),
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    unawaited(
-      showDialog(
-        context: context,
-        builder: (_) => const DomainSelectionDialog(),
-      ),
-    );
-  }
-
   Future<void> _showSavedAccounts() async {
     final currentUserId = widget.addAccountMode
         ? ref.read(authProvider).user?.id.toString()
@@ -246,123 +214,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  /// Cookie 导入（计划第 3 项）：邮箱密码登录被拒的账号，用浏览器
-  /// Cookie 还能正常调接口。粘贴三种格式都认（JSON、cookies.txt、
-  /// 原始 Cookie 头），只取 remix_userid / remix_userkey，不存密码。
-  /// 失败留在弹窗里显示原因，改好粘贴内容可直接重试，不用重开。
   Future<void> _showCookieImportDialog() async {
-    final l10n = AppLocalizations.of(context)!;
-    final controller = TextEditingController();
-    String? error;
-    bool importing = false;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          Future<void> doImport() async {
-            if (controller.text.trim().isEmpty) {
-              setDialogState(() => error = l10n.cookieImportUnrecognized);
-              return;
-            }
-            // 社区线路同样会看到这份凭证：和密码登录一样的每 host
-            // 一次确认，内置线路直接过。
-            final currentDomain = ref.read(domainProvider);
-            final trusted = await confirmMirrorTrust(
-              dialogContext,
-              currentDomain,
-              builtIn: ref.read(domainListProvider).contains(currentDomain),
-            );
-            if (!trusted || !dialogContext.mounted) return;
-            setDialogState(() {
-              importing = true;
-              error = null;
-            });
-            try {
-              final ok = await ref
-                  .read(authProvider.notifier)
-                  .loginWithCookie(controller.text);
-              if (!dialogContext.mounted) return;
-              if (ok) {
-                Navigator.pop(dialogContext);
-                if (!mounted) return;
-                _navigateAfterAuthentication();
-                return;
-              }
-              setDialogState(() {
-                importing = false;
-                error = l10n.cookieImportExpired;
-              });
-            } on CookieImportException catch (e) {
-              if (!dialogContext.mounted) return;
-              setDialogState(() {
-                importing = false;
-                error = switch (e.kind) {
-                  CookieImportError.missingUserId =>
-                    l10n.cookieImportMissingUserId,
-                  CookieImportError.missingUserKey =>
-                    l10n.cookieImportMissingUserKey,
-                  CookieImportError.unrecognized =>
-                    l10n.cookieImportUnrecognized,
-                };
-              });
-            }
-          }
-
-          final cs = Theme.of(dialogContext).colorScheme;
-          return AlertDialog(
-            title: Text(l10n.cookieImport),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.cookieImportHint,
-                    style: Theme.of(dialogContext).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: controller,
-                    minLines: 5,
-                    maxLines: 10,
-                    decoration: InputDecoration(
-                      hintText: l10n.cookieImportPasteHint,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  if (error != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      error!,
-                      style: TextStyle(color: cs.error),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: importing
-                    ? null
-                    : () => Navigator.pop(dialogContext),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                onPressed: importing ? null : doImport,
-                child: importing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.cookieImport),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    controller.dispose();
+    final ok = await showCookieImportDialog(context, ref);
+    if (!mounted) return;
+    if (ok) _navigateAfterAuthentication();
   }
 
   void _navigateAfterAuthentication() {
@@ -436,7 +291,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 12),
 
                   // Open Source & Free badges
-                  _buildBadges(context),
+                  const LoginBadges(),
 
                   const SizedBox(height: 32),
 
@@ -459,7 +314,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Column(
                         children: [
                           if (_savedAccounts.isNotEmpty) ...[
-                            _buildRecentAccountEntry(context),
+                            RecentAccountEntry(
+                              account: _savedAccounts.last,
+                              isLoading: _isLoading,
+                              onTap: _showSavedAccounts,
+                            ),
                             const SizedBox(height: 20),
                             Row(
                               children: [
@@ -593,12 +452,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 24),
 
                   // Hint: Use Z站 official account
-                  _buildAccountHint(context),
+                  const LoginAccountHint(),
 
                   const SizedBox(height: 16),
 
                   // Skip login — enter Home without account
-                  _buildSkipLogin(context),
+                  SkipLoginButton(
+                    onSkip: () => AppRoutes.goHomeAfterLogin(context),
+                  ),
                 ],
               ),
             ),
@@ -608,180 +469,4 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildRecentAccountEntry(BuildContext context) {
-    final account = _savedAccounts.last;
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final name = account['name']?.toString().trim();
-    final email = account['email']?.toString().trim();
-    final displayName = name == null || name.isEmpty ? l10n.unknown : name;
-
-    return Material(
-      color: cs.primaryContainer.withValues(alpha: 0.45),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: _isLoading ? null : _showSavedAccounts,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: cs.primary,
-                foregroundColor: cs.onPrimary,
-                child: Text(displayName.substring(0, 1).toUpperCase()),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.recentAccount,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    if (email != null && email.isNotEmpty)
-                      Text(
-                        email,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAccountHint(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.2),
-          width: 1,
-        ),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.info_outline,
-                color: Colors.white.withValues(alpha: 0.8),
-                size: 16,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  AppLocalizations.of(context)!.loginUseZsiteAccount,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 13,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            AppLocalizations.of(context)!.loginNoAccountHint,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.6),
-              fontSize: 12,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSkipLogin(BuildContext context) {
-    return TextButton(
-      onPressed: () {
-        AppRoutes.goHomeAfterLogin(context);
-      },
-      child: Text(
-        AppLocalizations.of(context)!.loginSkipExplore,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.7),
-          fontSize: 13,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBadges(BuildContext context) {
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _buildBadge(
-          icon: Icons.code,
-          text: AppLocalizations.of(context)!.badgeOpenSource,
-          color: Colors.green,
-        ),
-        _buildBadge(
-          icon: Icons.money_off,
-          text: AppLocalizations.of(context)!.searchFree,
-          color: Colors.blue,
-        ),
-        _buildBadge(
-          icon: Icons.smart_toy_outlined,
-          text: AppLocalizations.of(context)!.badgeAiBuilt,
-          color: Colors.purple,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBadge({
-    required IconData icon,
-    required String text,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.5), width: 1),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

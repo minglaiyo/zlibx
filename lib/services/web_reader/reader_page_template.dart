@@ -1,9 +1,9 @@
-/// The reader page's CSS and body HTML (see web_reader_page.dart).
-///
-/// Neither string contains `$` or backslashes, so no Dart escaping is
-/// involved. [readerBodyHtml] takes the already-escaped title - the
-/// assembler owns escaping, so this file never imports
-/// web_reader_page.dart.
+// The reader page's CSS and body HTML (see web_reader_page.dart).
+//
+// Neither string contains `$` or backslashes, so no Dart escaping is
+// involved. [readerBodyHtml] takes the already-escaped title - the
+// assembler owns escaping, so this file never imports
+// web_reader_page.dart.
 
 /// The `<style>...</style>` block of the reader page.
 const String readerCss = '''<style>
@@ -105,7 +105,7 @@ const String readerCss = '''<style>
 /// The `<body>` skeleton with the four modals (keys / help / style /
 /// note), the note popup and the toast.
 ///
-/// [escapedTitle] is the book title after [escapeHtml] (applied by the
+/// [escapedTitle] is the book title after escapeHtml (applied by the
 /// assembler); it is interpolated into the top bar only.
 String readerBodyHtml(String escapedTitle) => '''<body>
 <div id="app">

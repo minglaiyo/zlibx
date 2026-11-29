@@ -1,13 +1,13 @@
-/// Part C of the reader page's script (see web_reader_page.dart):
-/// paging / key dispatch, the table of contents, `RangeSlice` /
-/// `RangeFile` (HTTP Range chunking), whole-book download, the view
-/// and the top-level startup flow.
-///
-/// A raw string: `$` and backslashes are JavaScript here, not Dart.
-/// Concatenated after [readerScriptCore] and [readerScriptAnnotations]
-/// into a single `<script type="module">` by [buildReaderPage]; the
-/// three parts share one module scope, so they must never be reordered
-/// or split across script tags.
+// Part C of the reader page's script (see web_reader_page.dart):
+// paging / key dispatch, the table of contents, `RangeSlice` /
+// `RangeFile` (HTTP Range chunking), whole-book download, the view
+// and the top-level startup flow.
+//
+// A raw string: `$` and backslashes are JavaScript here, not Dart.
+// Concatenated after [readerScriptCore] and [readerScriptAnnotations]
+// into a single `<script type="module">` by [buildReaderPage]; the
+// three parts share one module scope, so they must never be reordered
+// or split across script tags.
 
 const String readerScriptBoot = r'''const prev = () => view && view.prev();
 const next = () => view && view.next();

@@ -1,12 +1,12 @@
-/// Part A of the reader page's script (see web_reader_page.dart):
-/// config / i18n / store, theme / font size / typography, the shortcut
-/// system and the typography panel.
-///
-/// A raw string: `$` and backslashes are JavaScript here, not Dart.
-/// Concatenated with [readerScriptAnnotations] and [readerScriptBoot],
-/// in that order, into a single `<script type="module">` by
-/// [buildReaderPage]; the three parts share one module scope, so they
-/// must never be reordered or split across script tags.
+// Part A of the reader page's script (see web_reader_page.dart):
+// config / i18n / store, theme / font size / typography, the shortcut
+// system and the typography panel.
+//
+// A raw string: `$` and backslashes are JavaScript here, not Dart.
+// Concatenated with [readerScriptAnnotations] and [readerScriptBoot],
+// in that order, into a single `<script type="module">` by
+// [buildReaderPage]; the three parts share one module scope, so they
+// must never be reordered or split across script tags.
 
 const String readerScriptCore = r'''const CFG = window.__ZLIBX;
 const BOOK_URL = CFG.url;

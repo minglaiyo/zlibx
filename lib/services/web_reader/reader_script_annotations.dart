@@ -1,12 +1,12 @@
-/// Part B of the reader page's script (see web_reader_page.dart):
-/// the annotation system, the clickable progress bar, fullscreen and
-/// automatic chrome hiding.
-///
-/// A raw string: `$` and backslashes are JavaScript here, not Dart.
-/// Concatenated after [readerScriptCore] and before [readerScriptBoot]
-/// into a single `<script type="module">` by [buildReaderPage]; the
-/// three parts share one module scope, so they must never be reordered
-/// or split across script tags.
+// Part B of the reader page's script (see web_reader_page.dart):
+// the annotation system, the clickable progress bar, fullscreen and
+// automatic chrome hiding.
+//
+// A raw string: `$` and backslashes are JavaScript here, not Dart.
+// Concatenated after [readerScriptCore] and before [readerScriptBoot]
+// into a single `<script type="module">` by [buildReaderPage]; the
+// three parts share one module scope, so they must never be reordered
+// or split across script tags.
 
 const String readerScriptAnnotations = r'''let Overlayer = null;
 let lastMouseX = 0, lastMouseY = 0;

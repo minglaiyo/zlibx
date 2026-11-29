@@ -3,8 +3,9 @@ import 'package:zlibx/services/web_reader_page.dart';
 
 /// The desktop reader is one generated HTML page with an inline module
 /// script. These tests pin the pieces that are easy to break while
-/// editing that raw string: escaping, the shortcut settings UI, and the
-/// action/dispatch table behind user-configurable key bindings.
+/// editing that raw string: escaping, the shortcut settings UI and
+/// dispatch table, the progress bar, cheat sheet, typography controls,
+/// fullscreen and the per-book storage keys.
 void main() {
   late String page;
 
@@ -30,7 +31,10 @@ void main() {
     test('keeps paging defaults and wires every reader action', () {
       expect(page, contains("['ArrowLeft', 'PageUp']"));
       expect(page, contains("['ArrowRight', 'PageDown', 'Space']"));
-      for (final id in ['prev', 'next', 'font-', 'font+', 'theme', 'toc', 'begin', 'end']) {
+      for (final id in [
+        'prev', 'next', 'font-', 'font+', 'theme', 'toc',
+        'begin', 'end', 'help', 'fullscreen',
+      ]) {
         expect(page, contains("case '$id':"), reason: 'action $id is dispatchable');
       }
     });
@@ -40,6 +44,46 @@ void main() {
       expect(page, contains('startCapture(a.id, idx, b)'));
       expect(page, contains("addEventListener('keydown', onKey, true)"));
       expect(page, contains("doc.addEventListener('keydown', onKey, true)"));
+    });
+
+    test('stores bindings per book with a global fallback', () {
+      expect(page, contains("const BOOK_KEYS_KEY = KEYS_KEY + ':' + BOOK_KEY;"));
+      expect(page, contains('id="keys-scope"'));
+      expect(page, contains("scope === 'book' ? BOOK_KEYS_KEY : KEYS_KEY"));
+      expect(page, contains('store.remove(BOOK_KEYS_KEY)'));
+    });
+  });
+
+  group('reading chrome', () {
+    test('has a clickable progress bar driven by relocate events', () {
+      expect(page, contains('id="progress"'));
+      expect(page, contains('id="progress-fill"'));
+      expect(page, contains('role="slider"'));
+      expect(page, contains('setProgress(d.fraction)'));
+      expect(page, contains('jumpTo(fractionAt(e.clientX))'));
+      expect(page, contains("e.key === 'ArrowLeft' || e.key === 'ArrowDown'"));
+    });
+
+    test('ships the ? cheat sheet', () {
+      expect(page, contains('id="help-modal"'));
+      expect(page, contains("id: 'help', label: K.help, def: ['Shift+?']"));
+      expect(page, contains("e.code === 'Slash' && e.shiftKey"));
+      expect(page, contains('toggleHelp()'));
+    });
+
+    test('offers typography controls applied through the renderer', () {
+      expect(page, contains('const STYLE_KEY = \'zlibx:style:\' + BOOK_KEY;'));
+      expect(page, contains('id="style-modal"'));
+      expect(page, contains("'line-height:' + type.lineHeight"));
+      expect(page, contains("!important;font-family:' + FONT_FAMILIES[type.font]"));
+      expect(page, contains("'body{padding-left:' + type.margin"));
+    });
+
+    test('adds immersive fullscreen with auto-hiding chrome', () {
+      expect(page, contains('id="btn-fullscreen"'));
+      expect(page, contains('document.documentElement.requestFullscreen()'));
+      expect(page, contains('body.idle #bar, body.idle #foot'));
+      expect(page, contains('document.addEventListener(\'fullscreenchange\', wakeChrome)'));
     });
   });
 }

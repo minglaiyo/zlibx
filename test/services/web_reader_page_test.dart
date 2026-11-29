@@ -97,4 +97,30 @@ void main() {
       expect(page, contains('active.matches(\':focus-visible\')'));
     });
   });
+
+  group('annotations', () {
+    test('stores notes per book and lists them in a sidebar', () {
+      expect(page, contains("const NOTE_KEY = 'zlibx:notes:' + BOOK_KEY;"));
+      expect(page, contains('id="btn-notes"'));
+      expect(page, contains('<nav id="notes" hidden></nav>'));
+      expect(page, contains('function renderNotes()'));
+      expect(page, contains("row.className = 'note-item'"));
+      expect(page, contains('id="note-modal"'));
+    });
+
+    test('previews list items in place without navigating', () {
+      expect(page, contains('Preview ONLY. Deliberately no view.showAnnotation() / goTo() here.'));
+      expect(page, contains('showNotePop(n, { left: r.right + 8, bottom: r.top })'));
+      expect(page, isNot(contains('view.showAnnotation(note)')));
+      expect(page, contains('v.addEventListener(\'show-annotation\''));
+    });
+
+    test('creates CFI-backed highlights from a text selection', () {
+      expect(page, contains("doc.addEventListener('mouseup', () => checkSelection(doc))"));
+      expect(page, contains('view.getCFI(idx, range)'));
+      expect(page, contains('view.addAnnotation(note)'));
+      expect(page, contains("await import('/reader-assets/overlayer.js')"));
+      expect(page, contains('d.draw(Overlayer.highlight, { color })'));
+    });
+  });
 }

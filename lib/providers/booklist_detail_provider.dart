@@ -7,83 +7,12 @@ import 'package:olib_api_plugin/olib_api_plugin.dart';
 import '../services/booklist_repository.dart';
 import '../utils/diagnostics.dart';
 import 'auth_provider.dart';
+import 'booklist_detail_books.dart';
+import 'booklist_detail_state.dart';
+import 'booklist_shared.dart';
 import 'zlibrary_provider.dart';
 
-
-/// Arguments for BooklistDetailScreen. Equality is by list id and
-/// URL so the screen's provider family resolves to the same
-/// controller on rebuild, while a list whose page moved (or whose
-/// count changed) gets a fresh controller. `canEdit` is deliberately
-/// excluded: the screen reads it from its own widget arguments, not
-/// from the controller, so it must not force a new controller.
-class BooklistDetailArgs {
-  final Booklist booklist;
-
-  /// True only when the signed-in user owns this list (opened from the
-  /// mine tab of the booklists screen). Only then is removing a book
-  /// offered; other users' lists are read-only here.
-  final bool canEdit;
-
-  const BooklistDetailArgs({required this.booklist, this.canEdit = false});
-
-  @override
-  bool operator ==(Object other) =>
-      other is BooklistDetailArgs &&
-      other.booklist.id == booklist.id &&
-      other.booklist.url == booklist.url;
-
-  @override
-  int get hashCode => Object.hash(booklist.id, booklist.url);
-}
-
-class BooklistDetailState {
-  /// True only while there is no local snapshot to paint yet.
-  final bool isLoading;
-  final bool isLoadingMore;
-  final String? error;
-
-  /// Last next-page (load-more) failure, if any. Kept separate from
-  /// [error] so one failed page doesn't error the whole list — the
-  /// loaded books stay and retry re-requests the same page.
-  final String? loadMoreError;
-  final List<Book> books;
-  final bool hasMore;
-  final int nextPage;
-
-  const BooklistDetailState({
-    this.isLoading = true,
-    this.isLoadingMore = false,
-    this.error,
-    this.loadMoreError,
-    this.books = const [],
-    this.hasMore = true,
-    this.nextPage = 2,
-  });
-
-  BooklistDetailState copyWith({
-    bool? isLoading,
-    bool? isLoadingMore,
-    String? error,
-    bool clearError = false,
-    String? loadMoreError,
-    bool clearLoadMoreError = false,
-    List<Book>? books,
-    bool? hasMore,
-    int? nextPage,
-  }) {
-    return BooklistDetailState(
-      isLoading: isLoading ?? this.isLoading,
-      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-      error: clearError ? null : (error ?? this.error),
-      loadMoreError: clearLoadMoreError
-          ? null
-          : (loadMoreError ?? this.loadMoreError),
-      books: books ?? this.books,
-      hasMore: hasMore ?? this.hasMore,
-      nextPage: nextPage ?? this.nextPage,
-    );
-  }
-}
+export 'booklist_detail_state.dart';
 
 /// Books inside one booklist. The last-known first page is painted from
 /// a parsed Hive cache (or the list page preview as a cold-cache
@@ -96,79 +25,24 @@ class BooklistDetailState {
 /// found"). Page 2+ comes from `getBooklistBooks`.
 class BooklistDetailController
     extends AutoDisposeFamilyNotifier<BooklistDetailState, BooklistDetailArgs> {
-  final List<Book> _books = [];
-  // O(1) membership checks while pages are appended.
-  final Set<int> _bookIds = <int>{};
-  // IDs currently represented by the server-rendered first page. On a
-  // revalidation, this slice is replaced while page 2+ rows are kept.
-  final Set<int> _firstPageIds = <int>{};
-
-  /// The three book structures are only ever mutated through the
-  /// helpers below, so they cannot drift apart silently: [_bookIds]
-  /// is exactly the id set of [_books], and [_firstPageIds] is the
-  /// subset of [_bookIds] on the server-rendered first page.
-  /// 连续"整页无新增"计数（2026-11-21 修复）：上游无视 page 参数永远
-  /// 回同一页时，去重后不增长——连续 2 页无新增就收口，别让加载行无
-  /// 限转。loadFirst 清零。
-  int _noGrowthStreak = 0;
-
-  /// papi 分页端点已确认缺席（本会话内）：后续页直接走 HTML 路由，
-  /// 省一次注定 404 的请求。loadFirst 清零（换书单/换线路重探）。
-  bool _papiBroken = false;
-
-  void _clearBooks() {
-    _books.clear();
-    _bookIds.clear();
-    _firstPageIds.clear();
-    _noGrowthStreak = 0;
-    _papiBroken = false;
-  }
-
-  /// Adds [book] unless its id is already present. Returns true when
-  /// the book was added.
-  bool _addBook(Book book, {bool firstPage = false}) {
-    if (!_bookIds.add(book.id)) return false;
-    _books.add(book);
-    if (firstPage) _firstPageIds.add(book.id);
-    return true;
-  }
-
-  /// Inserts [book] at [index] unless its id is already present.
-  /// Returns true when the book was inserted.
-  bool _insertBook(Book book, int index, {bool firstPage = false}) {
-    if (!_bookIds.add(book.id)) return false;
-    _books.insert(index.clamp(0, _books.length), book);
-    if (firstPage) _firstPageIds.add(book.id);
-    return true;
-  }
-
-  /// Removes the book at [index] from all three structures and
-  /// returns it.
-  Book _removeBookAt(int index) {
-    final removed = _books.removeAt(index);
-    _bookIds.remove(removed.id);
-    _firstPageIds.remove(removed.id);
-    return removed;
-  }
+  /// Books inside this list, with the id sets that keep them
+  /// consistent (see [BooklistDetailBookSet]). All collection
+  /// mutations go through the set; the controller only reads
+  /// snapshots and counters off it.
+  final _bookSet = BooklistDetailBookSet();
 
   /// Debug-only invariant check for tests: the id set matches the
   /// book list exactly, and the first-page ids are a subset of it.
   @visibleForTesting
-  bool debugInvariantsHold() {
-    if (_bookIds.length != _books.length) return false;
-    for (final book in _books) {
-      if (!_bookIds.contains(book.id)) return false;
-    }
-    return _bookIds.containsAll(_firstPageIds);
-  }
+  bool debugInvariantsHold() => _bookSet.debugInvariantsHold();
 
   // Books with a remove in flight. The same book cannot be removed
   // twice concurrently; without this, two overlapping removes can
   // each resolve the entry id, then remove/restore the wrong row.
   final Set<int> _removingBookIds = <int>{};
 
-  bool _alive = true;
-  int _generation = 0;
+  /// Load-generation guard (see [GenerationTracker]).
+  final _tracker = GenerationTracker();
   Future<void>? _initialLoad;
 
   /// Completes when the microtask-started initial load settles. Tests use
@@ -188,17 +62,17 @@ class BooklistDetailController
   @override
   BooklistDetailState build(BooklistDetailArgs arg) {
     _repository = BooklistRepository(ref.read(zlibraryApiProvider));
-    _alive = true;
-    ref.onDispose(() => _alive = false);
+    _tracker.markAlive();
+    ref.onDispose(_tracker.dispose);
     _initialLoad = Future<void>.microtask(loadFirst);
     return const BooklistDetailState();
   }
 
-  bool _isCurrent(int generation) => _alive && generation == _generation;
+  bool _isCurrent(int generation) => _tracker.isCurrent(generation);
 
   Future<void> loadFirst() async {
-    if (!_alive) return;
-    final generation = ++_generation;
+    if (!_tracker.isAlive) return;
+    final generation = _tracker.bump();
     // When this load's fetch started: a write that invalidates this
     // URL while the load is in flight must make the load's cache
     // stores drop (see BooklistHtmlCache), so the stale page cannot
@@ -261,7 +135,7 @@ class BooklistDetailController
     final hasLocalSnapshot =
         cachedPage != null || usableHtml != null || preview.isNotEmpty;
 
-    _clearBooks();
+    _bookSet.clear();
     state = BooklistDetailState(isLoading: !hasLocalSnapshot);
 
     if (hasLocalSnapshot) {
@@ -413,7 +287,7 @@ class BooklistDetailController
   /// 页），仍空才收口并记账——数量大的书单不再漏书。
   Future<void> loadMore() async {
     final s = state;
-    if (!_alive ||
+    if (!_tracker.isAlive ||
         s.isLoading ||
         s.isLoadingMore ||
         !s.hasMore ||
@@ -421,7 +295,7 @@ class BooklistDetailController
       return;
     }
     final page = s.nextPage;
-    final generation = _generation;
+    final generation = _tracker.current;
     // See loadFirst: when this load's fetch started, for the
     // invalidation check on its cache store.
     final fetchedAt = _repository.stamp();
@@ -435,10 +309,10 @@ class BooklistDetailController
       page,
       accountId: accountId,
     );
-    if (cachedPage != null) _merge(cachedPage);
+    if (cachedPage != null) _bookSet.merge(cachedPage);
     state = state.copyWith(
       isLoadingMore: true,
-      books: List.of(_books),
+      books: _bookSet.snapshot,
       clearLoadMoreError: true,
     );
     try {
@@ -448,7 +322,7 @@ class BooklistDetailController
       if (fetched != null &&
           fetched.$1.isEmpty &&
           target > 0 &&
-          _books.length < target) {
+          _bookSet.length < target) {
         final retried = await _fetchPageBooks(list, page, accountId, user);
         if (retried != null) fetched = retried;
       }
@@ -481,17 +355,18 @@ class BooklistDetailController
         );
         // Merge by id: the cached page and the fresh page carry the
         // same books — adding both would duplicate the rows.
-        final before = _books.length;
-        _merge(pageBooks);
+        final before = _bookSet.length;
+        _bookSet.merge(pageBooks);
         // 连续 2 页无新增 = 上游无视 page 永远回同一页：收口 + 记账。
-        _noGrowthStreak = _books.length > before ? 0 : _noGrowthStreak + 1;
-        final noGrowthClosed = _noGrowthStreak >= 2;
+        _bookSet.noGrowthStreak =
+            _bookSet.length > before ? 0 : _bookSet.noGrowthStreak + 1;
+        final noGrowthClosed = _bookSet.noGrowthStreak >= 2;
         // 收口条件：站点仲裁（totalPages）说没下一页 / 连续无新增。
         // 数量目标（list.count）只用于"目标未达成时空页重取一次"，不
         // 作为收口依据——元数据的 count 会滞后（测试实证：count=4 而
         // 第 2 页有第 5 本），拿它硬收口会把书截没了。
         state = state.copyWith(
-          books: List.of(_books),
+          books: _bookSet.snapshot,
           hasMore: !noGrowthClosed && (totalPages == null || page < totalPages),
           nextPage: page + 1,
           isLoadingMore: false,
@@ -505,11 +380,11 @@ class BooklistDetailController
       } else {
         // 空页/拿不到：目标已达成或无从判断——收口。目标未达成也收
         // 口并记账（站点侧确实给不出了，重试已在上面做过一次）。
-        if (target > _books.length) {
+        if (target > _bookSet.length) {
           logIgnored(
             'booklist_page',
             StateError(
-              'empty page at ${_books.length}/$target; closing list',
+              'empty page at ${_bookSet.length}/$target; closing list',
             ),
           );
         }
@@ -529,22 +404,22 @@ class BooklistDetailController
   }
 
   /// 一页书的两级取法：papi JSON →（失败/缺席）HTML 分页路由。papi
-  /// 一旦失败过（_papiBroken），本会话后续页直接走 HTML，省一次注定
-  /// 失败的请求。返回 `(books, totalPages)`——HTML 路由的 totalPages
-  /// 为 null（无仲裁，由空页/无增长收口）；整体 null = 两级都没拿到
-  /// （solver 失败等，可重试）。
+  /// 一旦失败过（见 BooklistDetailBookSet.papiBroken），本会话后续
+  /// 页直接走 HTML，省一次注定失败的请求。返回 `(books, totalPages)`
+  /// ——HTML 路由的 totalPages 为 null（无仲裁，由空页/无增长收口）；
+  /// 整体 null = 两级都没拿到（solver 失败等，可重试）。
   Future<(List<Book>, int?)?> _fetchPageBooks(
     Booklist list,
     int page,
     String? accountId,
     User? user,
   ) async {
-    if (!_papiBroken) {
+    if (!_bookSet.papiBroken) {
       final response = await _repository.fetchBooksPage(list.id, page: page);
       if (response.success && response.data != null) {
         return (response.data!.books, response.data!.totalPages);
       }
-      _papiBroken = true;
+      _bookSet.papiBroken = true;
       logIgnored(
         'booklist_page',
         StateError(
@@ -592,12 +467,12 @@ class BooklistDetailController
   /// cannot shift one onto the wrong row. Restore inserts before
   /// the removed book's successor instead of a stale index.
   Future<ApiResponse<bool>> removeBook(Book book) async {
-    if (!_alive) return ApiResponse.fail('remove book failed');
+    if (!_tracker.isAlive) return ApiResponse.fail('remove book failed');
     final listId = int.tryParse(_list.id);
     if (listId == null) {
       return ApiResponse.fail('remove book not available');
     }
-    if (_books.indexWhere((b) => b.id == book.id) < 0) {
+    if (_bookSet.indexOfId(book.id) < 0) {
       return ApiResponse.fail('book not in list');
     }
     if (!_removingBookIds.add(book.id)) {
@@ -607,7 +482,7 @@ class BooklistDetailController
       final entry = book.readlistBookId != null
           ? ApiResponse.ok(book.readlistBookId)
           : await _resolveEntryId(book);
-      if (!_alive) {
+      if (!_tracker.isAlive) {
         return ApiResponse.fail('remove book failed');
       }
       final entryId = entry.data;
@@ -616,13 +491,13 @@ class BooklistDetailController
       }
       // Re-locate by id: another remove may have shifted the list
       // while the entry id was being resolved.
-      final currentIndex = _books.indexWhere((b) => b.id == book.id);
+      final currentIndex = _bookSet.indexOfId(book.id);
       if (currentIndex < 0) return ApiResponse.fail('book not in list');
-      final wasFirstPage = _firstPageIds.contains(book.id);
-      final successorId = currentIndex + 1 < _books.length
-          ? _books[currentIndex + 1].id
+      final wasFirstPage = _bookSet.isFirstPageId(book.id);
+      final successorId = currentIndex + 1 < _bookSet.length
+          ? _bookSet.bookAt(currentIndex + 1).id
           : null;
-      final removed = _removeBookAt(currentIndex);
+      final removed = _bookSet.removeAt(currentIndex);
       // Retire in-flight loads NOW, not when the remove answers: a
       // load that started before this remove carries the book, and if
       // its response lands after the remove it would re-apply the
@@ -631,9 +506,9 @@ class BooklistDetailController
       // with the optimistic update — no load will complete them now,
       // so leaving them set would block loadMore for the rest of this
       // screen's lifetime.
-      ++_generation;
+      _tracker.bump();
       state = state.copyWith(
-        books: List.of(_books),
+        books: _bookSet.snapshot,
         isLoading: false,
         isLoadingMore: false,
       );
@@ -646,22 +521,22 @@ class BooklistDetailController
         // open must not paint the deleted book from a page cache.
         _repository.invalidateBooklist(_list.url, accountId: _accountId);
       }
-      if (!_alive) return response;
+      if (!_tracker.isAlive) return response;
       if (response.success) return response;
       // Restore before the successor (or at the end when it is gone):
       // the captured index may be stale after a concurrent remove.
-      // _insertBook skips the insert when the id is already present
-      // (a concurrent loadMore may have re-added it), so the restore
-      // can never duplicate a row.
+      // BooklistDetailBookSet.insert skips the insert when the id is
+      // already present (a concurrent loadMore may have re-added it),
+      // so the restore can never duplicate a row.
       final restoreIndex = successorId == null
-          ? _books.length
-          : _books.indexWhere((b) => b.id == successorId);
-      _insertBook(
+          ? _bookSet.length
+          : _bookSet.indexOfId(successorId);
+      _bookSet.insert(
         removed,
-        restoreIndex < 0 ? _books.length : restoreIndex,
+        restoreIndex < 0 ? _bookSet.length : restoreIndex,
         firstPage: wasFirstPage,
       );
-      state = state.copyWith(books: List.of(_books));
+      state = state.copyWith(books: _bookSet.snapshot);
       return response;
     } finally {
       _removingBookIds.remove(book.id);
@@ -695,12 +570,12 @@ class BooklistDetailController
   /// the list's cached pages are invalidated so the note does not
   /// reappear from cache on the next open.
   Future<ApiResponse<bool>> saveNote(Book book, String note) async {
-    if (!_alive) return ApiResponse.fail('save book note failed');
+    if (!_tracker.isAlive) return ApiResponse.fail('save book note failed');
     final listId = int.tryParse(_list.id);
     if (listId == null) {
       return ApiResponse.fail('save book note not available');
     }
-    final index = _books.indexWhere((b) => b.id == book.id);
+    final index = _bookSet.indexOfId(book.id);
     if (index < 0) {
       return ApiResponse.fail('book not in list');
     }
@@ -708,7 +583,7 @@ class BooklistDetailController
       final entry = book.readlistBookId != null
           ? ApiResponse.ok(book.readlistBookId)
           : await _resolveEntryId(book);
-      if (!_alive) {
+      if (!_tracker.isAlive) {
         return ApiResponse.fail('save book note failed');
       }
       final entryId = entry.data;
@@ -722,10 +597,13 @@ class BooklistDetailController
       );
       if (!response.success) return response;
       final trimmed = note.trim();
-      _books[index] = _books[index].copyWith(
-        note: trimmed.isEmpty ? '' : trimmed,
+      _bookSet.replaceAt(
+        index,
+        _bookSet.bookAt(index).copyWith(
+          note: trimmed.isEmpty ? '' : trimmed,
+        ),
       );
-      state = state.copyWith(books: List.of(_books));
+      state = state.copyWith(books: _bookSet.snapshot);
       _repository.invalidateBooklist(_list.url, accountId: _accountId);
       return response;
     } catch (_) {
@@ -733,26 +611,15 @@ class BooklistDetailController
     }
   }
 
-  void _merge(List<Book> books) {
-    for (final book in books) {
-      _addBook(book);
-    }
-  }
-
   /// Replace stale first-page rows instead of only merging, so website-
   /// side additions/deletions propagate while page-2+ rows the user has
-  /// already loaded are preserved.
+  /// already loaded are preserved. The collection swap lives in
+  /// [BooklistDetailBookSet.applyFirstPage]; only the state paint
+  /// stays here.
   void _applyFirstPage(List<Book> books) {
-    final laterPages = _books
-        .where((book) => !_firstPageIds.contains(book.id))
-        .toList();
-    _clearBooks();
-    for (final book in books) {
-      _addBook(book, firstPage: true);
-    }
-    _merge(laterPages);
+    _bookSet.applyFirstPage(books);
     state = state.copyWith(
-      books: List.of(_books),
+      books: _bookSet.snapshot,
       // Do not trust the list page's book count here — it is stale
       // (the site's own count disagrees with the rendered cards).
       // A non-empty first page means page 2 may exist; the JSON

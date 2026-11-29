@@ -3,7 +3,6 @@
 // in sync — the ordered books, their id set, and the ids on the
 // server-rendered first page — plus the two counters that reset with
 // them. Only this class mutates them, so they cannot drift apart.
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 /// The books of one booklist, with the invariants the controller
@@ -109,7 +108,9 @@ class BooklistDetailBookSet {
 
   /// Debug-only invariant check for tests: the id set matches the
   /// book list exactly, and the first-page ids are a subset of it.
-  @visibleForTesting
+  /// Not @visibleForTesting: the controller calls this from its own
+  /// debugInvariantsHold wrapper in production code, so the
+  /// annotation would trip invalid_use_of_visible_for_testing_member.
   bool debugInvariantsHold() {
     if (_bookIds.length != _books.length) return false;
     for (final book in _books) {

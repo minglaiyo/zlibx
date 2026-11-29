@@ -79,11 +79,20 @@ void main() {
       expect(page, contains("'body{padding-left:' + type.margin"));
     });
 
-    test('adds immersive fullscreen with auto-hiding chrome', () {
+    test('adds immersive fullscreen that collapses chrome while paging', () {
       expect(page, contains('id="btn-fullscreen"'));
       expect(page, contains('document.documentElement.requestFullscreen()'));
       expect(page, contains('body.idle #bar, body.idle #foot'));
-      expect(page, contains('document.addEventListener(\'fullscreenchange\', wakeChrome)'));
+      expect(page, contains('max-height: 0; padding-top: 0; padding-bottom: 0; border-width: 0'));
+      expect(page, contains('document.addEventListener(\'fullscreenchange\''));
+      expect(page, contains('const CHROME_EDGE = 56'));
+      expect(page, contains('function revealChrome()'));
+      expect(page, contains('function keepChromeVisible()'));
+      // Paging shortcuts and clicks on the page must not wake the bars.
+      expect(page, isNot(contains('function wakeChrome')));
+      expect(page, contains('// Deliberately do not reveal the chrome here'));
+      expect(page, contains('Clicking the page to turn a page must NOT reveal the chrome'));
+      expect(page, contains('active.matches(\':focus-visible\')'));
     });
   });
 }

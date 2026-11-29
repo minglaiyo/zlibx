@@ -48,6 +48,7 @@ import 'saf_folder_access.dart';
 import 'txt_to_epub.dart';
 import 'web/web_pages.dart';
 import 'web/web_routes.dart';
+import 'web/web_types.dart';
 
 export 'web/web_types.dart';
 

@@ -10,7 +10,7 @@ import 'dart:typed_data';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:path/path.dart' as p;
 
-import '../providers/download_task.dart';
+import '../../providers/download_task.dart';
 
 /// The fixed port. See the lifecycle notes above.
 const int kWebServicePort = 8080;

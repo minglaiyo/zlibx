@@ -2,9 +2,9 @@
 // JavaScript — e-readers must work). Pure apart from the strings and
 // palette handed in: the snapshot is passed per render, so a swapped
 // snapshot never needs a new renderer.
-import 'reader_formats.dart';
-import 'web/web_types.dart';
-import 'web_reader_page.dart';
+import '../reader_formats.dart';
+import 'web_types.dart';
+import '../web_reader_page.dart';
 
 /// Renders the plain-HTML pages. Holds the current [WebPageStrings]
 /// and [WebPalette]; the snapshot is passed to each render method, so

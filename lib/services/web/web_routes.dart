@@ -11,14 +11,14 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../utils/diagnostics.dart';
-import 'app_icon.dart';
-import 'reader_formats.dart';
-import 'streaming_zip.dart';
-import 'txt_to_epub.dart';
-import 'web/web_pages.dart';
-import 'web/web_types.dart';
-import 'web_reader_page.dart';
+import '../../utils/diagnostics.dart';
+import '../app_icon.dart';
+import '../reader_formats.dart';
+import '../streaming_zip.dart';
+import '../txt_to_epub.dart';
+import 'web_pages.dart';
+import 'web_types.dart';
+import '../web_reader_page.dart';
 
 /// Answers HTTP requests for the web service. Pure apart from file
 /// reads and TXT conversion, so it is unit-testable without any

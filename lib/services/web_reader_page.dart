@@ -655,6 +655,7 @@ function toggleFullscreen() {
 }
 let idleTimer = 0;
 let lastPointerY = -1;
+let wasAtEdge = false;
 let fullscreenHintShown = false;
 const CHROME_EDGE = 56; // px: pointer near top/bottom reveals the controls
 const inFullscreen = () => !!document.fullscreenElement;
@@ -663,39 +664,52 @@ const anyModalOpen = () =>
 function isChromeTarget(el) {
   return !!(el && el.closest && el.closest('#bar, #foot'));
 }
-function keepChromeVisible() {
+function pointerAtEdge() {
+  return lastPointerY >= 0 &&
+    (lastPointerY <= CHROME_EDGE || lastPointerY >= innerHeight - CHROME_EDGE);
+}
+function chromeHasKeyboardFocus() {
   const active = document.activeElement;
-  let focusVisible = false; // Tab focus only, not a click on a button
-  if (isChromeTarget(active) && active.matches) {
-    try { focusVisible = active.matches(':focus-visible'); } catch (e) { /* noop */ }
-  }
-  return capture || anyModalOpen() || focusVisible ||
-    (lastPointerY >= 0 &&
-      (lastPointerY <= CHROME_EDGE || lastPointerY >= innerHeight - CHROME_EDGE));
+  if (!isChromeTarget(active) || !active.matches) return false;
+  try { return active.matches(':focus-visible'); } catch (e) { return false; }
+}
+// Leave the edge -> hide promptly. Do NOT re-arm this on every mousemove,
+// otherwise a moving pointer keeps pushing the deadline back forever.
+function hideChromeSoon(delay = 600) {
+  if (!inFullscreen()) return;
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!inFullscreen() || capture || anyModalOpen() || pointerAtEdge() ||
+        chromeHasKeyboardFocus()) return;
+    document.body.classList.add('idle');
+  }, delay);
 }
 function revealChrome() {
   clearTimeout(idleTimer);
   document.body.classList.remove('idle');
-  if (!inFullscreen()) return;
-  idleTimer = setTimeout(() => {
-    if (inFullscreen() && !keepChromeVisible()) document.body.classList.add('idle');
-  }, 3000);
+  // Pointer is at an edge (or a dialog is open): stay visible, no timer.
 }
 function releaseChrome() {
-  if (!inFullscreen()) return;
-  if (keepChromeVisible()) return;
-  revealChrome(); // re-arm a short timer instead of leaving the bars up forever
+  hideChromeSoon(600); // re-arm after a dialog closes
 }
 document.addEventListener('mousemove', (e) => {
   lastPointerY = e.clientY;
   if (!inFullscreen()) {
     clearTimeout(idleTimer);
+    wasAtEdge = false;
     document.body.classList.remove('idle');
     return;
   }
-  const atEdge = e.clientY <= CHROME_EDGE || e.clientY >= innerHeight - CHROME_EDGE;
-  if (atEdge) revealChrome();            // deliberate peek at the controls
-  else if (!document.body.classList.contains('idle')) revealChrome(); // re-arm hide
+  const atEdge = pointerAtEdge();
+  if (atEdge) {
+    wasAtEdge = true;
+    revealChrome();
+  } else if (wasAtEdge) {
+    // Only the transition back over the book arms the hide, so further
+    // movement in the middle cannot keep pushing the deadline back.
+    wasAtEdge = false;
+    hideChromeSoon(600);
+  }
 });
 document.addEventListener('pointerdown', (e) => {
   // Clicking the page to turn a page must NOT reveal the chrome.
@@ -704,9 +718,13 @@ document.addEventListener('pointerdown', (e) => {
 document.addEventListener('focusin', (e) => {
   if (isChromeTarget(e.target) || anyModalOpen()) revealChrome();
 });
+document.addEventListener('focusout', () => {
+  if (!pointerAtEdge()) hideChromeSoon(600);
+});
 document.addEventListener('fullscreenchange', () => {
   clearTimeout(idleTimer);
   lastPointerY = -1;
+  wasAtEdge = false;
   if (inFullscreen()) {
     // Enter immersive mode: hide at once, except while a dialog is open.
     if (!capture && !anyModalOpen()) document.body.classList.add('idle');

@@ -3,6 +3,9 @@
 /// The state model lives in booklists_state.dart, cache invalidation in
 /// booklists_cache.dart; booklists_provider.dart re-exports all three so
 /// existing call sites keep importing it unchanged.
+/// Pure helpers live beside it: [copyBooklist] in booklist_copy.dart,
+/// [BooklistsScope] in booklist_scope.dart, [GenerationTracker] /
+/// [accountIdForBooklistTab] / [solverSession] in booklist_shared.dart.
 library;
 
 import 'dart:async';
@@ -12,6 +15,9 @@ import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 import '../services/booklist_repository.dart';
 import 'auth_provider.dart';
+import 'booklist_copy.dart';
+import 'booklist_scope.dart';
+import 'booklist_shared.dart';
 import 'booklists_cache.dart';
 import 'booklists_state.dart';
 import 'zlibrary_provider.dart';
@@ -27,12 +33,11 @@ import 'zlibrary_provider.dart';
 class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
   static const int _pageSize = 10;
 
-  bool _alive = true;
-
-  /// Bumped by every fresh load (tab switch, search, retry, refresh);
-  /// every in-flight load carries the generation it started with, and a
-  /// slower response for an old tab/query is dropped.
-  int _generation = 0;
+  /// Load-generation guard (see [GenerationTracker]): bumped by every
+  /// fresh load (tab switch, search, retry, refresh); every in-flight
+  /// load carries the generation it started with, and a slower response
+  /// for an old tab/query is dropped.
+  final _tracker = GenerationTracker();
 
   /// Tab/query/order of the lists currently painted (recorded in
   /// [_applyPage]). A reload for the SAME key must not blank them —
@@ -60,20 +65,19 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
   BooklistsState build() {
     _repository = BooklistRepository(ref.read(zlibraryApiProvider));
     _cache = BooklistsCache(_repository, _accountIdFor);
-    _alive = true;
-    ref.onDispose(() => _alive = false);
+    _tracker.markAlive();
+    ref.onDispose(_tracker.dispose);
     Future<void>.microtask(loadFirst);
     return const BooklistsState();
   }
 
-  bool _isCurrent(int generation) => _alive && generation == _generation;
+  bool _isCurrent(int generation) => _tracker.isCurrent(generation);
 
   /// Cache partition: the own-lists and favorites tabs are
   /// account-scoped (the same URL serves another account's lists
   /// after a switch); discover is public.
-  String? _accountIdFor(BooklistTab tab) => tab == BooklistTab.discover
-      ? null
-      : (ref.read(authProvider).user?.id ?? 'signed-out');
+  String? _accountIdFor(BooklistTab tab) =>
+      accountIdForBooklistTab(tab, ref.read(authProvider).user?.id);
 
   void setTab(BooklistTab tab) {
     if (tab == state.tab) return;
@@ -115,12 +119,12 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     if (listId == null) {
       return ApiResponse.fail('delete booklist not available');
     }
-    final generation = _generation;
+    final generation = _tracker.current;
     final removed = state.lists[index];
     state = state.copyWith(lists: [...state.lists]..removeAt(index));
     try {
       final response = await _repository.deleteBooklist(listId);
-      if (!_alive) return response;
+      if (!_tracker.isAlive) return response;
       if (response.success) {
         // The list is already gone from the visible page (optimistic
         // removal above). Invalidate the cached mine page and the
@@ -135,7 +139,7 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
       _restoreDeleted(generation, removed, index);
       return response;
     } catch (_) {
-      if (!_alive) return ApiResponse.fail('delete booklist failed');
+      if (!_tracker.isAlive) return ApiResponse.fail('delete booklist failed');
       _restoreDeleted(generation, removed, index);
       return ApiResponse.fail('delete booklist failed');
     }
@@ -166,23 +170,7 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     final list = state.lists[index];
     final count = list.count;
     if (count == null) return;
-    final updated = Booklist(
-      id: list.id,
-      name: list.name,
-      description: list.description,
-      author: list.author,
-      authorProfile: list.authorProfile,
-      authorAvatar: list.authorAvatar,
-      count: count + 1,
-      views: list.views,
-      comments: list.comments,
-      color: list.color,
-      isPrivate: list.isPrivate,
-      isFavorite: list.isFavorite,
-      coverUrl: list.coverUrl,
-      url: list.url,
-      previewBooks: list.previewBooks,
-    );
+    final updated = copyBooklist(list, count: count + 1);
     final lists = [...state.lists]..[index] = updated;
     state = state.copyWith(lists: lists);
   }
@@ -213,27 +201,16 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     state = state.copyWith(lists: lists);
   }
 
-  /// 发起 mutation 时的页面上下文（审查3 P2-3）。tab/query/order/
-  /// account 任一变化都会伴随一次 loadFirst（generation 前移），所以
-  /// 回滚用 generation 相等即可判定"页面还是我乐观更新过的那页"；
-  /// 成功侧的合并刻意不绑 generation（刷新吞掉合法写入是审查点名的
-  /// 反模式），只比上下文元组。缓存失效同样不吃上下文——服务器确实
-  /// 变了，用发起时的 account 分区精确失效。
-  ({BooklistTab tab, String query, String order, String? accountId})
-  _captureScope() => (
+  /// Snapshot of the page a mutation started on (see [BooklistsScope]).
+  BooklistsScope _captureScope() => BooklistsScope(
     tab: state.tab,
     query: state.query,
     order: state.order,
     accountId: _accountIdFor(state.tab),
   );
 
-  bool _scopeCurrent(
-    ({BooklistTab tab, String query, String order, String? accountId}) scope,
-  ) =>
-      state.tab == scope.tab &&
-      state.query == scope.query &&
-      state.order == scope.order &&
-      _accountIdFor(state.tab) == scope.accountId;
+  bool _scopeCurrent(BooklistsScope scope) =>
+      scope.isCurrent(state, _accountIdFor);
 
   /// A list was just created on the account: prepend it to the visible
   /// mine page (when the mine tab is showing an unfiltered page) and
@@ -287,7 +264,7 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
         isPrivate: isPrivate,
         color: color,
       );
-      if (!_alive) return response;
+      if (!_tracker.isAlive) return response;
       final updated = response.data;
       if (response.success && updated != null) {
         // 失效落在发起时的 account 分区：服务器确实改了，缓存必须弃
@@ -316,18 +293,18 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     if (listId == null) {
       return ApiResponse.fail('change booklist color not available');
     }
-    final updated = _withColor(list, color);
+    final updated = copyBooklist(list, color: color);
     _replaceList(updated);
     // 回滚许可 = 页面还是乐观更新落下的那一页：tab/query/order/账户
     // 任何漂移都伴随 generation 前移（P2-3）。
     final scope = _captureScope();
-    final generation = _generation;
+    final generation = _tracker.current;
     try {
       final response = await _repository.setBooklistColor(
         id: listId,
         color: color,
       );
-      if (!_alive) return response;
+      if (!_tracker.isAlive) return response;
       if (response.success) {
         _cache.invalidateBooklist(
           list.url,
@@ -336,13 +313,19 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
         );
         return response;
       }
-      if (generation == _generation) {
-        _rollbackFrom(list, (current) => _withColor(current, list.color));
+      if (generation == _tracker.current) {
+        _rollbackFrom(
+          list,
+          (current) => copyBooklist(current, color: list.color),
+        );
       }
       return response;
     } catch (_) {
-      if (_alive && generation == _generation) {
-        _rollbackFrom(list, (current) => _withColor(current, list.color));
+      if (_tracker.isAlive && generation == _tracker.current) {
+        _rollbackFrom(
+          list,
+          (current) => copyBooklist(current, color: list.color),
+        );
       }
       return ApiResponse.fail('change booklist color failed');
     }
@@ -359,13 +342,13 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     if (listId == null) {
       return ApiResponse.fail('change booklist visibility not available');
     }
-    final updated = _withPrivate(list, !list.isPrivate);
+    final updated = copyBooklist(list, isPrivate: !list.isPrivate);
     _replaceList(updated);
     final scope = _captureScope();
-    final generation = _generation;
+    final generation = _tracker.current;
     try {
       final response = await _repository.toggleBooklistPublic(listId);
-      if (!_alive) return response;
+      if (!_tracker.isAlive) return response;
       if (response.success) {
         _cache.invalidateBooklist(
           list.url,
@@ -374,13 +357,19 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
         );
         return response;
       }
-      if (generation == _generation) {
-        _rollbackFrom(list, (current) => _withPrivate(current, list.isPrivate));
+      if (generation == _tracker.current) {
+        _rollbackFrom(
+          list,
+          (current) => copyBooklist(current, isPrivate: list.isPrivate),
+        );
       }
       return response;
     } catch (_) {
-      if (_alive && generation == _generation) {
-        _rollbackFrom(list, (current) => _withPrivate(current, list.isPrivate));
+      if (_tracker.isAlive && generation == _tracker.current) {
+        _rollbackFrom(
+          list,
+          (current) => copyBooklist(current, isPrivate: list.isPrivate),
+        );
       }
       return ApiResponse.fail('change booklist visibility failed');
     }
@@ -401,7 +390,7 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     if (listId == null) {
       return ApiResponse.fail('favorite booklist not available');
     }
-    final updated = _withFavorite(list, favorite);
+    final updated = copyBooklist(list, isFavorite: favorite);
     // 在收藏 tab 上取消收藏 = 这条目即将从这一页消失:乐观移除
     // (同 delete 的模式),失败再插回原位;其余场景只翻转心形。
     final removeFromFavoriteTab =
@@ -414,12 +403,12 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     } else {
       _replaceList(updated);
     }
-    final generation = _generation;
+    final generation = _tracker.current;
     try {
       final response = favorite
           ? await _repository.favoriteBooklist(listId)
           : await _repository.unfavoriteBooklist(listId);
-      if (!_alive) return response;
+      if (!_tracker.isAlive) return response;
       if (response.success) {
         // 服务器端收藏集合变了:失效收藏页缓存,收藏 tab 的下一次
         // 加载必须重拉,不能把旧集合画回去。
@@ -430,25 +419,25 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
         );
         return response;
       }
-      if (generation == _generation) {
+      if (generation == _tracker.current) {
         if (removeFromFavoriteTab && removedIndex >= 0) {
           _restoreDeleted(generation, list, removedIndex);
         } else {
           _rollbackFrom(
             list,
-            (current) => _withFavorite(current, list.isFavorite),
+            (current) => copyBooklist(current, isFavorite: list.isFavorite),
           );
         }
       }
       return response;
     } catch (_) {
-      if (_alive && generation == _generation) {
+      if (_tracker.isAlive && generation == _tracker.current) {
         if (removeFromFavoriteTab && removedIndex >= 0) {
           _restoreDeleted(generation, list, removedIndex);
         } else {
           _rollbackFrom(
             list,
-            (current) => _withFavorite(current, list.isFavorite),
+            (current) => copyBooklist(current, isFavorite: list.isFavorite),
           );
         }
       }
@@ -456,73 +445,14 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     }
   }
 
-  /// Rebuild [list] with a new color, copying every other field.
-  /// Nullable so a rollback can restore a snapshot that carried no
-  /// color at all.
-  static Booklist _withColor(Booklist list, int? color) => Booklist(
-    id: list.id,
-    name: list.name,
-    description: list.description,
-    author: list.author,
-    authorProfile: list.authorProfile,
-    authorAvatar: list.authorAvatar,
-    count: list.count,
-    views: list.views,
-    comments: list.comments,
-    color: color,
-    isPrivate: list.isPrivate,
-    isFavorite: list.isFavorite,
-    coverUrl: list.coverUrl,
-    url: list.url,
-    previewBooks: list.previewBooks,
-  );
-
-  /// Rebuild [list] with a new private flag, copying every other field.
-  static Booklist _withPrivate(Booklist list, bool isPrivate) => Booklist(
-    id: list.id,
-    name: list.name,
-    description: list.description,
-    author: list.author,
-    authorProfile: list.authorProfile,
-    authorAvatar: list.authorAvatar,
-    count: list.count,
-    views: list.views,
-    comments: list.comments,
-    color: list.color,
-    isPrivate: isPrivate,
-    isFavorite: list.isFavorite,
-    coverUrl: list.coverUrl,
-    url: list.url,
-    previewBooks: list.previewBooks,
-  );
-
-  /// Rebuild [list] with a new favorite flag, copying every other field.
-  static Booklist _withFavorite(Booklist list, bool isFavorite) => Booklist(
-    id: list.id,
-    name: list.name,
-    description: list.description,
-    author: list.author,
-    authorProfile: list.authorProfile,
-    authorAvatar: list.authorAvatar,
-    count: list.count,
-    views: list.views,
-    comments: list.comments,
-    color: list.color,
-    isPrivate: list.isPrivate,
-    isFavorite: isFavorite,
-    coverUrl: list.coverUrl,
-    url: list.url,
-    previewBooks: list.previewBooks,
-  );
-
   /// Pull-to-refresh: revalidate page 1 in place when lists are on
   /// screen, otherwise do a full first load.
   Future<void> refresh() async {
     if (state.phase != BooklistsPhase.ready || state.lists.isEmpty) {
       return loadFirst();
     }
-    if (!_alive) return;
-    final generation = ++_generation;
+    if (!_tracker.isAlive) return;
+    final generation = _tracker.bump();
     await _loadPage(
       1,
       replace: true,
@@ -532,7 +462,7 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
   }
 
   Future<void> loadFirst() async {
-    if (!_alive) return;
+    if (!_tracker.isAlive) return;
     // Only the discover tab is public; own-lists and favorites tabs
     // need a login (the favorites page is the account's own list).
     if (state.tab != BooklistTab.discover &&
@@ -540,7 +470,7 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
       state = state.copyWith(phase: BooklistsPhase.loggedOut, lists: const []);
       return;
     }
-    final generation = ++_generation;
+    final generation = _tracker.bump();
     final tab = state.tab;
     final accountId = _accountIdFor(tab);
     final url = _repository.booklistsPageUrl(
@@ -605,7 +535,7 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
 
   Future<void> loadMore() async {
     final s = state;
-    if (!_alive ||
+    if (!_tracker.isAlive ||
         s.phase != BooklistsPhase.ready ||
         !s.hasMore ||
         s.isLoadingMore) {
@@ -613,7 +543,7 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
     }
     await _loadPage(
       s.nextPage,
-      generation: _generation,
+      generation: _tracker.current,
       accountId: _accountIdFor(s.tab),
     );
   }
@@ -682,7 +612,9 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
       // currently holding the flag may release it: a newer loadMore
       // may have started since (a refresh cleared the way), and
       // clearing its flag would let a duplicate loadMore through.
-      if (tracksLoadMore && _loadMoreOwner == loadMoreToken && _alive) {
+      if (tracksLoadMore &&
+          _loadMoreOwner == loadMoreToken &&
+          _tracker.isAlive) {
         _loadMoreOwner = 0;
         state = state.copyWith(isLoadingMore: false);
       }
@@ -708,23 +640,22 @@ class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
       order: state.order,
       page: page,
     );
-    String? userId;
-    String? userKey;
-    if (tab != BooklistTab.discover) {
-      final user = ref.read(authProvider).user;
-      userKey = user?.remixUserkey;
-      if (user == null || userKey == null || userKey.isEmpty) {
-        // The session key is gone — show the login prompt.
-        state = state.copyWith(phase: BooklistsPhase.loggedOut);
-        return;
-      }
-      userId = user.id;
+    final user = ref.read(authProvider).user;
+    final session = solverSession(
+      needsSession: tab != BooklistTab.discover,
+      userId: user?.id,
+      userKey: user?.remixUserkey,
+    );
+    if (session == null) {
+      // The session key is gone — show the login prompt.
+      state = state.copyWith(phase: BooklistsPhase.loggedOut);
+      return;
     }
     final html = await _repository.fetchViaSolver(
       url,
       accountId: accountId,
-      userId: userId,
-      userKey: userKey,
+      userId: session.userId,
+      userKey: session.userKey,
     );
     if (!_isCurrent(generation)) return;
     if (html == null) {

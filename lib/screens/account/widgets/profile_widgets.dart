@@ -78,6 +78,28 @@ class ProfileHeader extends StatelessWidget {
   }
 }
 
+/// Section title row shared by the booklists section and the comments
+/// section: title with an optional "(count)" suffix.
+class ProfileSectionHeader extends StatelessWidget {
+  final String title;
+  final int? count;
+
+  const ProfileSectionHeader({super.key, required this.title, this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Text(
+        count == null ? title : '$title ($count)',
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
 /// 头部统计药丸：图标 + 数字（等宽数字，数字变化不跳动）。
 class ProfileStatPill extends StatelessWidget {
   final IconData icon;

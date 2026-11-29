@@ -359,7 +359,7 @@ class WebPageStrings {
   final String notFound;
   final String convertFailed;
 
-  /// The chip marking a shelf book whose file is already on this
+  /// The capsule text on a library book whose file is already on this
   /// phone ("已下载").
   final String downloadedTag;
 
@@ -1511,9 +1511,6 @@ class WebService extends ChangeNotifier {
         'display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700}'
         '.info{flex:1;min-width:0}'
         '.name{font-weight:700;color:$text;word-wrap:break-word}'
-        '.dl-tag{display:inline-block;margin-left:8px;padding:1px 10px;'
-        'border-radius:30px;font-size:11px;font-weight:600;'
-        'background:$brandSoft;color:$brand;vertical-align:1px}'
         '.meta{color:$muted;font-size:12px;margin-top:2px}'
         '.desc{color:$muted;font-size:12px;margin-top:4px;max-height:3em;'
         'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
@@ -1679,12 +1676,7 @@ class WebService extends ChangeNotifier {
     }
     b.write('<div class="info">');
     final title = escapeHtml(e.title);
-    // 图书馆区里已在手机上的书：标题旁一枚同风格小胶囊标注（主色
-    // 软底 + 主色文字，与次级按钮同族）。
-    final tag = library && e.fileIndex != null
-        ? '<span class="dl-tag">${escapeHtml(_strings.downloadedTag)}</span>'
-        : '';
-    b.write('<div class="name">$title$tag</div>');
+    b.write('<div class="name">$title</div>');
     final meta = [
       if (e.author.isNotEmpty) e.author,
       if (e.extension.isNotEmpty) e.extension.toUpperCase(),
@@ -1706,7 +1698,8 @@ class WebService extends ChangeNotifier {
     if (index != null) {
       b.write('<div class="actions">');
       b.write(
-        '<a href="/download/$index">${escapeHtml(_strings.download)}</a>',
+        '<a href="/download/$index">'
+        '${escapeHtml(library ? _strings.downloadedTag : _strings.download)}</a>',
       );
       final ext = e.extension.toLowerCase();
       if (isReadableExtension(ext)) {

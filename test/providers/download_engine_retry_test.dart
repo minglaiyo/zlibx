@@ -197,5 +197,31 @@ void main() {
         );
       }
     });
+
+    test('S-7：超限与非 https 失败可重试（引擎切到下一个候选）', () {
+      expect(
+        isRetryableDownloadError(
+          const DownloadTooLargeException('over the 2 GiB cap'),
+        ),
+        isTrue,
+      );
+      expect(
+        isRetryableDownloadError(
+          const DownloadInsecureUrlException('not https'),
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('isHttpsDownloadUrl', () {
+    test('S-7：只有 https 通过', () {
+      expect(isHttpsDownloadUrl('https://example.com/f.epub'), isTrue);
+      expect(isHttpsDownloadUrl('http://example.com/f.epub'), isFalse);
+      expect(isHttpsDownloadUrl('ftp://example.com/f.epub'), isFalse);
+      expect(isHttpsDownloadUrl('/relative/path.epub'), isFalse);
+      expect(isHttpsDownloadUrl(''), isFalse);
+      expect(isHttpsDownloadUrl('https://'), isFalse);
+    });
   });
 }

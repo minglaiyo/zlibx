@@ -447,13 +447,19 @@ class WebRoutes {
   }
 
   /// meta refresh 回到点击来源页：只接受与请求 Host 同源的 Referer
-  /// （防开放跳转），拿不到或不同源就回首页。
+  /// （防开放跳转），拿不到或不同源就回首页。S-6：来源路径先过
+  /// 滤——以 `/` 开头就是 `//host` 形式的协议相对跳转，含空白、
+  /// 引号、尖括号或反斜杠的也不是合法路径，都回首页；其余做 HTML
+  /// 转义后再拼进 refresh，避免 Referer 里的引号跳出属性。
   String _returnHeadExtra(String? referer, String? host) {
     final ref = (referer ?? "").trim();
     final origin = host == null || host.isEmpty ? "" : "http://$host/";
     if (origin.isNotEmpty && ref.startsWith(origin)) {
       final path = ref.substring(origin.length);
-      return '<meta http-equiv="refresh" content="2; url=/$path">';
+      if (path.startsWith('/') || path.contains(RegExp(r'[\s"<>\\]'))) {
+        return '<meta http-equiv="refresh" content="2; url=/">';
+      }
+      return '<meta http-equiv="refresh" content="2; url=/${escapeHtml(path)}">';
     }
     return '<meta http-equiv="refresh" content="2; url=/">';
   }

@@ -1252,6 +1252,55 @@ void main() {
       );
     });
 
+    test('S-6：_returnHeadExtra 过滤危险 Referer', () async {
+      final svc = WebService(
+        assetLoader: (path) async => utf8.encode('// $path'),
+        txtConverter: TxtToEpub(cacheDir: () async => Directory('${tmp.path}/cache')),
+      );
+      addTearDown(svc.stop);
+      await svc.start(
+        snapshot: snapshot,
+        preferredPort: 0,
+        onRequestDownload: (_) async => WebDownloadRequest.started,
+      );
+      Future<String> bodyWithReferer(String? referer) async {
+        final headers = <String, String>{
+          'Host': '127.0.0.1',
+          'Cookie': 'zlibx_t=${svc.accessToken}',
+        };
+        if (referer != null) headers['referer'] = referer;
+        final r = Reply(
+          await svc.handleRequest(
+            method: 'GET',
+            path: '/request-download/9',
+            headers: headers,
+            remoteAddress: InternetAddress.loopbackIPv4,
+          ),
+        );
+        expect(r.status, 200);
+        return r.body;
+      }
+
+      // 协议相对路径：//evil.com 不能变成跳转目标。
+      final evil = await bodyWithReferer('http://127.0.0.1//evil.com');
+      expect(evil, contains('http-equiv="refresh" content="2; url=/"'));
+      expect(evil, isNot(contains('evil.com')));
+
+      // 含引号 / 尖括号：不能跳出 refresh 属性。
+      final quoted = await bodyWithReferer(
+        'http://127.0.0.1/"><script>alert(1)</script>',
+      );
+      expect(quoted, contains('http-equiv="refresh" content="2; url=/"'));
+      expect(quoted, isNot(contains('<script>')));
+
+      // 正常同源 Referer：仍回到原路径（& 按 attribute 转义）。
+      final normal = await bodyWithReferer('http://127.0.0.1/?q=a&b=c');
+      expect(
+        normal,
+        contains('http-equiv="refresh" content="2; url=/?q=a&amp;b=c"'),
+      );
+    });
+
     test('request-download reports an already-downloading book', () async {
       final svc = WebService(
         assetLoader: (path) async => utf8.encode('// $path'),

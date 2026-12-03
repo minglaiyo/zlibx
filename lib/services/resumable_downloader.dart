@@ -50,8 +50,33 @@ class DownloadTruncatedException implements Exception {
       'download truncated: received $received of $expected bytes';
 }
 
+/// The download would exceed the 2 GiB cap (S-7): the declared
+/// Content-Length is over the cap, or the stream itself ran past it.
+/// Retryable, so the engine moves on to the next candidate instead of
+/// failing the book outright.
+class DownloadTooLargeException implements Exception {
+  final String message;
+  const DownloadTooLargeException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// The download URL (or a redirect target) is not https (S-7).
+/// Retryable for the same reason: another candidate may be fine.
+class DownloadInsecureUrlException implements Exception {
+  final String message;
+  const DownloadInsecureUrlException(this.message);
+  @override
+  String toString() => message;
+}
+
 class ResumableDownloader {
   ResumableDownloader._();
+
+  /// Largest single download this class accepts (S-7): 2 GiB. Books
+  /// are tens of MB at most; anything bigger is a mirror serving the
+  /// wrong thing, and an unbounded body could fill the disk.
+  static const int kMaxDownloadBytes = 2 * 1024 * 1024 * 1024;
 
   /// Sidecar file holding the resume validator for [savePath].
   /// Delegates to the shared [DownloadRange.metaPathFor] (phase 5):
@@ -93,7 +118,8 @@ class ResumableDownloader {
   /// Downloads [url] into [savePath], resuming from bytes already on disk
   /// when the server honours Range. See the library comment for the
   /// integrity rules. Throws [DownloadContentException],
-  /// [DownloadMagicException], [DownloadTruncatedException] or a
+  /// [DownloadMagicException], [DownloadTruncatedException],
+  /// [DownloadTooLargeException], [DownloadInsecureUrlException] or a
   /// [DioException].
   ///
   /// When [pendingWriter] is given, bytes stream into its pending
@@ -197,18 +223,70 @@ class ResumableDownloader {
       validator: validator,
     );
 
-    final res = await dio.get<ResponseBody>(
-      url,
-      options: Options(
-        headers: reqHeaders,
-        responseType: ResponseType.stream,
-        followRedirects: true,
-        validateStatus: (status) =>
-            status != null &&
-            ((status >= 200 && status < 300) || (status == 416 && start > 0)),
-      ),
-      cancelToken: cancelToken,
-    );
+    // S-7: redirects are followed by hand — Dio has no per-redirect
+    // hook (its followRedirects just hands off to dart:io), so each
+    // Location is resolved and required to stay https; an http
+    // downgrade is refused instead of followed. At most 5 redirects,
+    // the same cap Dio applies by default. LibGen's 307 to a CDN
+    // still works: the CDN is https.
+    var requestUrl = url;
+    late final Response<ResponseBody> res;
+    for (var redirects = 0; ; redirects++) {
+      final attemptRes = await dio.get<ResponseBody>(
+        requestUrl,
+        options: Options(
+          headers: reqHeaders,
+          responseType: ResponseType.stream,
+          followRedirects: false,
+          validateStatus: (status) =>
+              status != null &&
+              ((status >= 200 && status < 300) ||
+                  (status == 416 && start > 0) ||
+                  (status >= 300 && status < 400)),
+        ),
+        cancelToken: cancelToken,
+      );
+      final code = attemptRes.statusCode ?? 0;
+      if (code < 300 || code >= 400) {
+        res = attemptRes;
+        break;
+      }
+      if (code != 301 &&
+          code != 302 &&
+          code != 303 &&
+          code != 307 &&
+          code != 308) {
+        await attemptRes.data?.stream.drain<void>();
+        throw DownloadContentException(
+          'unexpected redirect status HTTP $code',
+        );
+      }
+      final location = attemptRes.headers.value(HttpHeaders.locationHeader);
+      await attemptRes.data?.stream.drain<void>();
+      if (location == null || location.isEmpty) {
+        throw const DownloadContentException(
+          'redirect without a Location header',
+        );
+      }
+      if (redirects >= 5) {
+        throw const DownloadContentException('too many redirects (max 5)');
+      }
+      // S-7: a malformed Location is a bad mirror answer, not a crash.
+      final Uri next;
+      try {
+        next = Uri.parse(requestUrl).resolve(location);
+      } on FormatException {
+        throw const DownloadContentException(
+          'redirect Location is not a valid URL',
+        );
+      }
+      if (next.scheme != 'https') {
+        throw const DownloadInsecureUrlException(
+          'redirect target is not https',
+        );
+      }
+      requestUrl = next.toString();
+    }
     final code = res.statusCode ?? 0;
     if (code == 416) {
       await res.data?.stream.drain<void>();
@@ -277,6 +355,15 @@ class ResumableDownloader {
     final resumed = code == 206 && start > 0;
     final base = resumed ? start : 0;
     final total = contentLength >= 0 ? base + contentLength : -1;
+
+    // S-7: a declared size over the cap is refused before any byte is
+    // written — a mirror must not fill the disk with a bogus length.
+    if (total > kMaxDownloadBytes) {
+      await res.data?.stream.drain<void>();
+      throw DownloadTooLargeException(
+        'download declares $total bytes, over the 2 GiB cap',
+      );
+    }
 
     // Phase 5: shared extraction (was inline, identical in the twin).
     final newValidator = DownloadRange.validatorFromResponse(res.headers);
@@ -386,6 +473,14 @@ class ResumableDownloader {
               mode: resumed ? FileMode.append : FileMode.write,
             );
           }
+        }
+        // S-7: the stream may run past what the headers declared
+        // (or past no declaration at all) — stop the moment the cap
+        // is crossed, before the extra bytes touch the disk.
+        if (received + chunk.length > kMaxDownloadBytes) {
+          throw DownloadTooLargeException(
+            'download passed the 2 GiB cap after $received bytes',
+          );
         }
         if (sink != null) {
           sink.add(chunk);

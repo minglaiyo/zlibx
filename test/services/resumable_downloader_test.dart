@@ -19,6 +19,11 @@ class _Origin implements HttpClientAdapter {
   bool truncate = false; // advertise full length but send half
   int? contentRangeStart; // lie about where a 206 body starts
   bool omitContentRange = false; // answer a 206 with no Content-Range
+  int? advertisedLength; // override the Content-Length header (S-7)
+  // Redirects by request path, e.g. {'/f': 'https://x/g'} (S-7):
+  // a listed path answers 302 with that Location, anything else
+  // serves the body.
+  Map<String, String> redirects = {};
   final List<Map<String, dynamic>> seen = [];
 
   @override
@@ -31,6 +36,14 @@ class _Origin implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     seen.add(Map<String, dynamic>.from(options.headers));
+    final target = redirects[options.uri.path];
+    if (target != null) {
+      return ResponseBody.fromBytes(
+        const [],
+        302,
+        headers: {HttpHeaders.locationHeader: [target]},
+      );
+    }
     final range = options.headers['Range'] as String?;
     final ifRange = options.headers['If-Range'] as String?;
     final h = <String, List<String>>{
@@ -52,7 +65,7 @@ class _Origin implements HttpClientAdapter {
         ];
       }
     }
-    h[Headers.contentLengthHeader] = ['${out.length}'];
+    h[Headers.contentLengthHeader] = ['${advertisedLength ?? out.length}'];
     final sent = truncate ? out.sublist(0, out.length ~/ 2) : out;
     return ResponseBody.fromBytes(sent, status, headers: h);
   }
@@ -238,5 +251,30 @@ void main() {
     final o = _Origin(fb2);
     await ResumableDownloader.download(dioFor(o), 'https://x/f', fb2Path);
     expect(await File(fb2Path).readAsBytes(), fb2);
+  });
+
+  test('S-7：声明长度超 2 GiB 直接中止，不写文件', () async {
+    final o = _Origin(book)
+      ..advertisedLength = ResumableDownloader.kMaxDownloadBytes + 1;
+    await expectLater(
+      ResumableDownloader.download(dioFor(o), 'https://x/f', path),
+      throwsA(isA<DownloadTooLargeException>()),
+    );
+    expect(await File(path).exists(), isFalse);
+  });
+
+  test('S-7：重定向到 http 被拒', () async {
+    final o = _Origin(book)
+      ..redirects = {'/f': 'http://127.0.0.1/g'};
+    await expectLater(
+      ResumableDownloader.download(dioFor(o), 'https://x/f', path),
+      throwsA(isA<DownloadInsecureUrlException>()),
+    );
+  });
+
+  test('S-7：重定向到 https 照常跟随', () async {
+    final o = _Origin(book)..redirects = {'/f': 'https://x/g'};
+    await ResumableDownloader.download(dioFor(o), 'https://x/f', path);
+    expect(await File(path).readAsBytes(), book);
   });
 }

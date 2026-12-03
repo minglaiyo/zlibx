@@ -859,6 +859,8 @@
   },
   "webServiceLocalNetworkDenied": "他のデバイスから接続するにはローカルネットワークの権限が必要です。システム設定で「近くのデバイス」を許可してから再試行してください。",
   "webServiceRefreshNetwork": "ネットワークを再検出",
+  "webServiceRegenerateToken": "トークンを再生成",
+  "webServiceTokenRequired": "アクセスにはトークンが必要です。このスマートフォンで zlibx を開き、「設定 → Web サービス」から QR コードを読み取ってください。",
   "webPageHome": "zlibx 本棚",
   "webPageDownloaded": "ダウンロードした本",
   "webPageLibrary": "ライブラリ",

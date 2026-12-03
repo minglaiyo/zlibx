@@ -211,6 +211,7 @@ class _WebServiceScreenState extends ConsumerState<WebServiceScreen> {
     downloadStarted: t.webPageDownloadStarted,
     alreadyDownloaded: t.webPageAlreadyDownloaded,
     alreadyDownloading: t.webPageAlreadyDownloading,
+    unauthorized: t.webServiceTokenRequired,
   );
 
   /// The app's resolved colors for its current theme (the theme section
@@ -247,6 +248,16 @@ class _WebServiceScreenState extends ConsumerState<WebServiceScreen> {
       tile: hex(cs.surfaceContainerHighest),
       dark: dark,
     );
+  }
+
+  /// The URL shown (and QR-encoded) for an address: the plain
+  /// address plus the current access token, so a scan opens straight
+  /// in. The keep-alive notification keeps the plain address — no
+  /// token on the lock screen.
+  String _tokenUrl(String address, int port) {
+    final token = _service.accessToken;
+    final url = lanUrl(address, port);
+    return token == null ? url : '$url?t=$token';
   }
 
   Future<void> _copy(String url) async {
@@ -378,7 +389,7 @@ class _WebServiceScreenState extends ConsumerState<WebServiceScreen> {
         ),
       );
     }
-    final url = lanUrl(primary.address, port);
+    final url = _tokenUrl(primary.address, port);
     return SettingsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,6 +436,14 @@ class _WebServiceScreenState extends ConsumerState<WebServiceScreen> {
                   onPressed: _detectNetwork,
                   icon: const Icon(Icons.refresh),
                   label: Text(t.webServiceRefreshNetwork),
+                ),
+                OutlinedButton.icon(
+                  // A fresh token at once: old QR codes and cookies
+                  // stop working. The page rebuilds off the service
+                  // notification, so the new QR shows immediately.
+                  onPressed: _service.regenerateToken,
+                  icon: const Icon(Icons.autorenew_rounded),
+                  label: Text(t.webServiceRegenerateToken),
                 ),
               ],
             ),
@@ -502,13 +521,13 @@ class _WebServiceScreenState extends ConsumerState<WebServiceScreen> {
         for (final c in others)
           ListTile(
             dense: true,
-            title: Text(lanUrl(c.address, port)),
+            title: Text(_tokenUrl(c.address, port)),
             // Every listed address is bound by the server, including
             // the mobile-data one, so each gets a copy button.
             trailing: IconButton(
               icon: const Icon(Icons.copy, size: 18),
               tooltip: t.webServiceCopyUrl,
-              onPressed: () => _copy(lanUrl(c.address, port)),
+              onPressed: () => _copy(_tokenUrl(c.address, port)),
             ),
           ),
       ],
@@ -517,8 +536,15 @@ class _WebServiceScreenState extends ConsumerState<WebServiceScreen> {
 
   Future<void> _openLocal(int port) async {
     try {
+      // Loopback opens in this phone's browser: the gate still wants
+      // the token, so it rides along in the URL (sets the cookie,
+      // then lands on /).
+      final token = _service.accessToken;
+      final url = token == null
+          ? 'http://127.0.0.1:$port/'
+          : 'http://127.0.0.1:$port/?t=$token';
       await launchUrl(
-        Uri.parse('http://127.0.0.1:$port/'),
+        Uri.parse(url),
         mode: LaunchMode.externalApplication,
       );
     } catch (error) {

@@ -859,6 +859,8 @@
   },
   "webServiceLocalNetworkDenied": "다른 기기에서 연결하려면 로컬 네트워크 권한이 필요합니다. 시스템 설정에서 '주변 기기'를 허용한 후 다시 시도하세요.",
   "webServiceRefreshNetwork": "네트워크 다시 감지",
+  "webServiceRegenerateToken": "토큰 다시 생성",
+  "webServiceTokenRequired": "액세스하려면 토큰이 필요합니다. 이 휴대폰에서 zlibx를 열고 설정 → 웹 서비스에서 QR 코드를 스캔하세요.",
   "webPageHome": "zlibx 책장",
   "webPageDownloaded": "다운로드한 책",
   "webPageLibrary": "라이브러리",

@@ -53,6 +53,16 @@ above, and re-test EPUB / MOBI / AZW3 / FB2 / CBZ / TXT on a real device.
 If upstream adds a static import to `view.js`, add the file here **and** to
 `kReaderAssetWhitelist`.
 
+## Local patches (not upstream)
+
+- `epub.js`, `loadReplaced`: injects a
+  `<meta http-equiv="Content-Security-Policy" content="script-src 'none';
+  object-src 'none'">` into every XHTML/HTML book document, so inline
+  scripts and `on*` handlers inside a book never run. Book content is
+  untrusted third-party markup; the reader's own scripts run outside
+  the book document and are unaffected. Re-apply after every re-fetch
+  (search for `LOCAL PATCH`).
+
 ## Known limitations (accepted)
 
 - **Embedded font decryption needs Web Crypto, which browsers only expose in

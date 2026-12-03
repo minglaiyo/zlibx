@@ -820,6 +820,22 @@ class Loader {
                 item.mediaType = MIME.HTML
                 doc = new DOMParser().parseFromString(str, item.mediaType)
             }
+            // LOCAL PATCH (zlibx): block scripts inside the book itself.
+            // Book content is untrusted third-party markup: an inline
+            // <script> or on* handler inside a chapter never goes
+            // through loadItem, so only a CSP meta in the document
+            // itself stops it. The reader's own scripts run outside
+            // the book document and are unaffected. SVG has no head
+            // and no scriptable inline handlers of this kind, so it
+            // is left alone.
+            if ([MIME.XHTML, MIME.HTML].includes(item.mediaType)) {
+                const csp = doc.createElement('meta')
+                csp.setAttribute('http-equiv', 'Content-Security-Policy')
+                csp.setAttribute('content', "script-src 'none'; object-src 'none'")
+                const head = doc.querySelector('head')
+                if (head) head.prepend(csp)
+                else doc.documentElement?.prepend(csp)
+            }
             // replace hrefs in XML processing instructions
             // this is mainly for SVGs that use xml-stylesheet
             if ([MIME.XHTML, MIME.SVG].includes(item.mediaType)) {

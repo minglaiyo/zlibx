@@ -5,6 +5,7 @@
 // no file access. Imported (and re-exported) by web_service.dart.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:olib_api_plugin/olib_api_plugin.dart';
@@ -345,6 +346,11 @@ class WebPageStrings {
   final String alreadyDownloaded;
   final String alreadyDownloading;
 
+  /// Plain-text body of the 401 answer: the visitor has no access
+  /// token. Tells them to scan the QR code in the app; the token
+  /// itself is never printed here.
+  final String unauthorized;
+
   /// Link on the downloads heading row that reloads the page, so a
   /// reader sees a re-synced snapshot without finding the browser's
   /// own reload menu entry.
@@ -370,6 +376,7 @@ class WebPageStrings {
     required this.downloadStarted,
     required this.alreadyDownloaded,
     required this.alreadyDownloading,
+    required this.unauthorized,
     this.refreshLink = '',
   });
 
@@ -399,6 +406,8 @@ class WebPageStrings {
     alreadyDownloaded: 'This book is already on the phone.',
     alreadyDownloading: 'A download for this book is already running — '
         'please wait.',
+    unauthorized: 'This service needs an access token. On this phone, '
+        'open zlibx, go to Settings → Web service, and scan the QR code.',
     refreshLink: 'Refresh',
   );
 }
@@ -490,8 +499,14 @@ class WebResponse {
 
   /// Build a small in-memory HTML answer (UTF-8, `no-store`: the
   /// pages are dynamic — the snapshot swaps under them — so a browser
-  /// must never answer a reload from its cache).
-  static WebResponse html(int status, String body) {
+  /// must never answer a reload from its cache). [extraHeaders] are
+  /// merged over the defaults (e.g. the reader page's security
+  /// headers).
+  static WebResponse html(
+    int status,
+    String body, {
+    Map<String, String> extraHeaders = const <String, String>{},
+  }) {
     final bytes = utf8.encode(body);
     return WebResponse(
       status: status,
@@ -499,8 +514,23 @@ class WebResponse {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Length': bytes.length.toString(),
         'Cache-Control': 'no-store',
+        ...extraHeaders,
       },
       body: Uint8List.fromList(bytes),
+    );
+  }
+
+  /// A 302 to [location], with an empty body. [setCookie] adds one
+  /// Set-Cookie header (the access-token cookie after a `?t=` visit).
+  static WebResponse redirect(String location, {String? setCookie}) {
+    return WebResponse(
+      status: HttpStatus.found,
+      headers: <String, String>{
+        'Location': location,
+        'Content-Length': '0',
+        if (setCookie != null) 'Set-Cookie': setCookie,
+      },
+      body: Uint8List(0),
     );
   }
 

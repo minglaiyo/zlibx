@@ -859,6 +859,8 @@
   },
   "webServiceLocalNetworkDenied": "Local network permission is required for other devices to connect. Allow 'Nearby devices' in system settings and try again.",
   "webServiceRefreshNetwork": "Re-detect network",
+  "webServiceRegenerateToken": "Regenerate token",
+  "webServiceTokenRequired": "This service needs an access token. On this phone, open zlibx, go to Settings → Web service, and scan the QR code.",
   "webPageHome": "zlibx books",
   "webPageDownloaded": "Downloaded books",
   "webPageLibrary": "Library",

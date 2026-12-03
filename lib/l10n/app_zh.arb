@@ -859,6 +859,8 @@
   },
   "webServiceLocalNetworkDenied": "需要本地网络权限，其他设备才能访问。请在系统设置里允许「附近设备」后重试。",
   "webServiceRefreshNetwork": "重新检测网络",
+  "webServiceRegenerateToken": "重新生成令牌",
+  "webServiceTokenRequired": "访问需要令牌：请在这台手机上打开 zlibx，进入「设置 → Web 服务」扫码。",
   "webPageHome": "zlibx 书架",
   "webPageDownloaded": "下载的书",
   "webPageLibrary": "图书馆",

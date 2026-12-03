@@ -167,17 +167,30 @@ void main() {
   /// [_dispatch] does after percent-decoding the path. [path] is
   /// therefore already decoded here (e.g. '..', not '%2e%2e');
   /// [query] is the decoded query string, used by /search.
+  ///
+  /// The request carries what a real browser on the LAN would: the
+  /// loopback peer, a Host header, and the current access-token
+  /// cookie — the gate passes it straight through. Tests for the
+  /// gate itself call [WebService.handleRequest] directly, without
+  /// these defaults.
   Future<Reply> get(
     String path, {
     String method = 'GET',
     Map<String, String>? headers,
     Map<String, String>? query,
   }) async {
+    final token = service.accessToken;
+    final mergedHeaders = <String, String>{
+      'Host': '127.0.0.1',
+      if (token != null) 'Cookie': 'zlibx_t=$token',
+      ...?headers,
+    };
     final response = await service.handleRequest(
       method: method,
       path: path,
       query: query ?? const <String, String>{},
-      headers: headers ?? const <String, String>{},
+      headers: mergedHeaders,
+      remoteAddress: InternetAddress.loopbackIPv4,
     );
     final reply = Reply(response);
     await reply.drain();
@@ -729,8 +742,270 @@ void main() {
       final empty = WebService(assetLoader: (_) async => null);
       addTearDown(empty.stop);
       await empty.start(snapshot: snapshot, preferredPort: 0);
-      final r = await empty.handleRequest(method: 'GET', path: '/reader-assets/view.js');
+      final r = await empty.handleRequest(
+        method: 'GET',
+        path: '/reader-assets/view.js',
+        headers: <String, String>{
+          'Host': '127.0.0.1',
+          'Cookie': 'zlibx_t=${empty.accessToken}',
+        },
+        remoteAddress: InternetAddress.loopbackIPv4,
+      );
       expect(r.status, 404);
+    });
+  });
+
+  group('access gate', () {
+    setUp(() async {
+      await service.start(snapshot: snapshot, preferredPort: 0);
+    });
+
+    /// A request with explicit peer / headers / query and no
+    /// defaults: the gate tests control every credential themselves.
+    /// [peer] defaults to loopback; pass nothing for the peer only
+    /// through a direct [WebService.handleRequest] call (see below).
+    Future<Reply> raw(
+      String path, {
+      InternetAddress? peer,
+      Map<String, String>? headers,
+      Map<String, String>? query,
+    }) async {
+      final reply = Reply(
+        await service.handleRequest(
+          method: 'GET',
+          path: path,
+          query: query ?? const <String, String>{},
+          headers: headers ?? const <String, String>{},
+          remoteAddress: peer ?? InternetAddress.loopbackIPv4,
+        ),
+      );
+      await reply.drain();
+      return reply;
+    }
+
+    /// Headers that pass the gate: an IP-literal Host and the
+    /// current token cookie.
+    Map<String, String> authed({String? host}) => <String, String>{
+      'Host': host ?? '127.0.0.1',
+      'Cookie': 'zlibx_t=${service.accessToken}',
+    };
+
+    test('no token is a 401 with a hint, and the token is never echoed',
+        () async {
+      final r = await raw('/', headers: {'Host': '127.0.0.1'});
+      expect(r.status, 401);
+      expect(r.body, contains('scan the QR code'));
+      expect(r.body, isNot(contains(service.accessToken!)));
+    });
+
+    test('a public-network peer is a 403 whatever it carries', () async {
+      for (final peer in ['8.8.8.8', '1.1.1.1', '203.0.113.7']) {
+        final r = await raw(
+          '/',
+ peer: InternetAddress.tryParse(peer),
+          headers: authed(host: peer),
+        );
+        expect(r.status, 403, reason: peer);
+      }
+      // No peer at all fails closed too.
+      final noPeer = Reply(
+        await service.handleRequest(
+          method: 'GET',
+          path: '/',
+          headers: authed(),
+        ),
+      );
+      expect(noPeer.status, 403);
+    });
+
+    test('private peers pass: RFC1918, loopback, link-local, ULA',
+        () async {
+      for (final peer in [
+        '127.0.0.1',
+        '10.0.0.5',
+        '172.16.0.9',
+        '172.31.255.1',
+        '192.168.0.2',
+        '169.254.1.2',
+        '::1',
+        'fe80::1',
+        'fd00::1',
+      ]) {
+        final r = await raw(
+          '/',
+ peer: InternetAddress.tryParse(peer),
+          headers: authed(),
+        );
+        expect(r.status, 200, reason: peer);
+      }
+      // 172.32 is NOT in 172.16/12.
+      final outside = await raw(
+        '/',
+ peer: InternetAddress.tryParse('172.32.0.1'),
+        headers: authed(),
+      );
+      expect(outside.status, 403);
+    });
+
+    test('a domain Host is a 400, and so is a missing Host', () async {
+      for (final host in ['evil.example', 'evil.example:8080', 'localhost']) {
+        final r = await raw('/', headers: authed(host: host));
+        expect(r.status, 400, reason: host);
+      }
+      final missing = await raw(
+        '/',
+ headers: {'Cookie': 'zlibx_t=${service.accessToken}'},
+      );
+      expect(missing.status, 400);
+      // A Host with a port still parses.
+      final withPort = await raw(
+        '/',
+ headers: authed(host: '192.168.1.5:8080'),
+      );
+      expect(withPort.status, 200);
+      final v6 = await raw(
+        '/',
+ peer: InternetAddress.loopbackIPv6,
+        headers: authed(host: '[::1]:8080'),
+      );
+      expect(v6.status, 200);
+    });
+
+    test('a valid ?t= sets the cookie and 302s to the URL without t',
+        () async {
+      final token = service.accessToken!;
+      final r = await raw(
+        '/search',
+        query: {'q': 'book', 't': token},
+        headers: {'Host': '127.0.0.1'},
+      );
+      expect(r.status, 302);
+      expect(r.header('location'), '/search?q=book');
+      expect(
+        r.header('set-cookie'),
+        'zlibx_t=$token; HttpOnly; SameSite=Strict; Path=/',
+      );
+      expect(r.header('location'), isNot(contains(token)));
+      // The cookie then opens the page.
+      final authedPage = await raw(
+        '/',
+ headers: {'Host': '127.0.0.1', 'Cookie': 'zlibx_t=$token'},
+      );
+      expect(authedPage.status, 200);
+      // A wrong token in the query is a 401, not a redirect.
+      final wrong = await raw(
+        '/',
+ query: {'t': 'not-the-token'},
+        headers: {'Host': '127.0.0.1'},
+      );
+      expect(wrong.status, 401);
+      expect(wrong.header('set-cookie'), isNull);
+    });
+
+    test('a valid cookie opens the page; a wrong one is a 401', () async {
+      final ok = await raw('/', headers: authed());
+      expect(ok.status, 200);
+      final wrong = await raw(
+        '/',
+ headers: {'Host': '127.0.0.1', 'Cookie': 'zlibx_t=nope'},
+      );
+      expect(wrong.status, 401);
+      // Other cookies alongside the token are fine.
+      final mixed = await raw(
+        '/',
+ headers: {
+          'Host': '127.0.0.1',
+          'Cookie': 'other=1; zlibx_t=${service.accessToken}; x=2',
+        },
+      );
+      expect(mixed.status, 200);
+    });
+
+    test('/request-download without a token is a 401 and starts nothing',
+        () async {
+      final calls = <int>[];
+      final svc = WebService(
+        assetLoader: (path) async => utf8.encode('// $path'),
+        txtConverter: TxtToEpub(cacheDir: () async => Directory('${tmp.path}/cache')),
+      );
+      addTearDown(svc.stop);
+      await svc.start(
+        snapshot: snapshot,
+        preferredPort: 0,
+        onRequestDownload: (id) async {
+          calls.add(id);
+          return WebDownloadRequest.started;
+        },
+      );
+      final r = Reply(
+        await svc.handleRequest(
+          method: 'GET',
+          path: '/request-download/9',
+          headers: const <String, String>{'Host': '127.0.0.1'},
+          remoteAddress: InternetAddress.loopbackIPv4,
+        ),
+      );
+      expect(r.status, 401);
+      expect(calls, isEmpty);
+    });
+
+    test('regenerating the token kills the old one at once', () async {
+      final old = service.accessToken!;
+      service.regenerateToken();
+      final replacement = service.accessToken!;
+      expect(replacement, isNot(old));
+      expect(replacement.length, old.length);
+      final stale = await raw(
+        '/', headers: {'Host': '127.0.0.1', 'Cookie': 'zlibx_t=$old'},
+      );
+      expect(stale.status, 401);
+      final fresh = await raw(
+        '/',
+ headers: {'Host': '127.0.0.1', 'Cookie': 'zlibx_t=$replacement'},
+      );
+      expect(fresh.status, 200);
+    });
+
+    test('stop clears the token; a restart mints a fresh one', () async {
+      final first = service.accessToken!;
+      expect(first, isNotEmpty);
+      await service.stop();
+      expect(service.accessToken, isNull);
+      await service.start(snapshot: snapshot, preferredPort: 0);
+      final second = service.accessToken!;
+      expect(second, isNot(first));
+      expect((await get('/')).status, 200);
+    });
+
+    test('reader responses carry the security headers', () async {
+      final page = await get('/read/0');
+      expect(page.status, 200);
+      expect(page.header('x-content-type-options'), 'nosniff');
+      expect(page.header('referrer-policy'), 'no-referrer');
+      expect(
+        page.header('content-security-policy'),
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+      );
+      final asset = await get('/reader-assets/view.js');
+      expect(asset.status, 200);
+      expect(asset.header('x-content-type-options'), 'nosniff');
+      expect(asset.header('referrer-policy'), 'no-referrer');
+      expect(
+        asset.header('content-security-policy'),
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+      );
+      // Plain pages do not get the reader headers.
+      final home = await get('/');
+      expect(home.header('x-content-type-options'), isNull);
+      expect(home.header('content-security-policy'), isNull);
+    });
+
+    test('the icon is gated like every other route', () async {
+      expect(
+        (await raw('/icon.png', headers: {'Host': '127.0.0.1'})).status,
+        401,
+      );
+      expect((await get('/icon.png')).status, 200);
     });
   });
 
@@ -947,7 +1222,15 @@ void main() {
         },
       );
       final r = Reply(
-        await svc.handleRequest(method: 'GET', path: '/request-download/9'),
+        await svc.handleRequest(
+          method: 'GET',
+          path: '/request-download/9',
+          headers: <String, String>{
+            'Host': '127.0.0.1',
+            'Cookie': 'zlibx_t=${svc.accessToken}',
+          },
+          remoteAddress: InternetAddress.loopbackIPv4,
+        ),
       );
       expect(r.status, 200);
       expect(calls, [9]);
@@ -959,6 +1242,11 @@ void main() {
         (await svc.handleRequest(
           method: 'GET',
           path: '/request-download/abc',
+          headers: <String, String>{
+            'Host': '127.0.0.1',
+            'Cookie': 'zlibx_t=${svc.accessToken}',
+          },
+          remoteAddress: InternetAddress.loopbackIPv4,
         )).status,
         404,
       );
@@ -977,7 +1265,15 @@ void main() {
             WebDownloadRequest.alreadyDownloading,
       );
       final r = Reply(
-        await svc.handleRequest(method: 'GET', path: '/request-download/9'),
+        await svc.handleRequest(
+          method: 'GET',
+          path: '/request-download/9',
+          headers: <String, String>{
+            'Host': '127.0.0.1',
+            'Cookie': 'zlibx_t=${svc.accessToken}',
+          },
+          remoteAddress: InternetAddress.loopbackIPv4,
+        ),
       );
       expect(r.status, 200);
       expect(r.body, contains('already running'));

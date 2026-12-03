@@ -15,7 +15,7 @@ class BackupCrypto {
   BackupCrypto._();
 
   /// PBKDF2 轮数（见 backup_restore_service.dart 的类注释）。
-  static const int kPbkdf2Iterations = 100000;
+  static const int kPbkdf2Iterations = 600000;
 
   /// 加密 secrets：PBKDF2 派生密钥 + AES-256-GCM，KDF 和加密都放
   /// isolate 里跑（纯 Dart 的 PBKDF2 不便宜，别堵 UI 线程）。

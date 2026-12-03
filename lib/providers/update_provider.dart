@@ -249,6 +249,18 @@ class UpdateNotifier extends Notifier<UpdateState> {
           ? null
           : apkAsset['size'] as int?;
 
+      // S-5: an APK URL outside this repo's Releases is dropped
+      // before it reaches the cache — a compromised Release must not
+      // plant a download address for another host or repo.
+      final safeApkUrl =
+          apkUrl != null && isAllowedApkUrl(apkUrl) ? apkUrl : null;
+      if (apkUrl != null && safeApkUrl == null) {
+        AppLog.report(
+          'UpdateService: ignoring APK URL outside the release allow-list',
+          tag: 'update_provider',
+        );
+      }
+
       // 校验信息（审查 B4）：best-effort，任何失败都留 null，绝不影响
       // 更新判定本身。
       final assetDio = createDio();
@@ -282,7 +294,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       await box.put(_cachedReleaseUrlKey, htmlUrl);
       await box.put(_cachedShaKey, sha256);
       await box.put(_cachedFingerprintKey, signerFingerprint);
-      await _putOrDelete(box, _cachedApkUrlKey, apkUrl);
+      await _putOrDelete(box, _cachedApkUrlKey, safeApkUrl);
       await _putOrDelete(box, _cachedApkNameKey, apkName);
       await _putOrDelete(box, _cachedApkSizeKey, apkSize);
       await box.put(_lastCheckKey, DateTime.now().millisecondsSinceEpoch);
@@ -293,7 +305,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
         htmlUrl,
         sha256: sha256,
         signerFingerprint: signerFingerprint,
-        apkUrl: apkUrl,
+        apkUrl: safeApkUrl,
         apkName: apkName,
         apkSize: apkSize,
       );
@@ -349,11 +361,22 @@ class UpdateNotifier extends Notifier<UpdateState> {
   }) {
     final current = state.currentVersion!;
     final latest = tagName.startsWith('v') ? tagName.substring(1) : tagName;
+    // S-5: a tag that is not a plausible version (e.g. `9.9.9-../x`)
+    // counts as no update, and its APK URL is dropped with it — a
+    // compromised Release must not smuggle a path traversal into the
+    // APK save path.
+    final versionOk = isSafeVersion(latest);
+    if (!versionOk) {
+      AppLog.report(
+        'UpdateService: ignoring release with unsafe version tag "$tagName"',
+        tag: 'update_provider',
+      );
+    }
     final manifest = UpdateManifest.parse(body);
 
     // 双语都用同一份（后续如果想分语言可以解析 ## zh / ## en 段）
     final changelog = {'zh': manifest.notes, 'en': manifest.notes};
-    final hasUpdate = isNewerVersion(latest, current);
+    final hasUpdate = versionOk && isNewerVersion(latest, current);
 
     final belowMin =
         manifest.minVersion != null &&
@@ -368,6 +391,14 @@ class UpdateNotifier extends Notifier<UpdateState> {
     // path): a compromised Release body cannot point the dialog at
     // another repo. An invalid URL falls back to null and the button
     // is hidden; the releases-page downloadUrl default still applies.
+    // Defense in depth for the cached path (a dirty URL cached
+    // before this fix still reaches _apply): only an allow-listed APK
+    // URL is kept in state.
+    final safeApkUrl =
+        versionOk && apkUrl != null && isAllowedApkUrl(apkUrl)
+            ? apkUrl
+            : null;
+
     state = UpdateState(
       latestVersion: latest,
       currentVersion: current,
@@ -378,7 +409,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       links: manifest.links,
       sha256: sha256,
       signerFingerprint: signerFingerprint,
-      apkUrl: apkUrl,
+      apkUrl: safeApkUrl,
       apkName: apkName,
       apkSize: apkSize,
       droppedLinkCount: manifest.droppedLinkCount,

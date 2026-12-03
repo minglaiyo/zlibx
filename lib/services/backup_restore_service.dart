@@ -35,11 +35,11 @@ export 'backup/secret_store.dart';
 ///   "library": {...}, "auth": {...}, "view_history": {...},
 ///   "booklist_html": {...}}}`。
 /// * `secrets.json.enc`（仅当导出时存在敏感字段）：JSON 信封
-///   `{"kdf": "pbkdf2-sha256", "iterations": 100000, "salt": "base64",
+///   `{"kdf": "pbkdf2-sha256", "iterations": 600000, "salt": "base64",
 ///   "nonce": "base64", "ciphertext": "base64", "mac": "base64"}`，
 ///   明文是 `{"remix_userid": "...", ...}` 的 JSON。
-///   密钥 = PBKDF2-HMAC-SHA256（100000 轮，256 位），密文 = AES-256-GCM。
-///   100000 轮是纯 Dart 回退时的速度与离线文件威胁模型之间的折中
+///   密钥 = PBKDF2-HMAC-SHA256（600000 轮，256 位），密文 = AES-256-GCM。
+///   600000 轮是纯 Dart 回退时的速度与离线文件威胁模型之间的折中
 ///   （main 里接了 cryptography_flutter 后走原生 javax.crypto，会快得多）；
 ///   老版本备份的迁移口子在 [_readManifest] 的 version switch 里。
 class BackupRestoreService {

@@ -326,4 +326,23 @@ void main() {
       AppUpdateDownloadStatus.idle,
     );
   });
+
+  test('apkSavePath：带 ../ 的版本抛错，不拼路径', () async {
+    await expectLater(
+      AppUpdateDownloader.apkSavePath('9.9.9-../x'),
+      throwsArgumentError,
+    );
+  });
+
+  test('start：带 ../ 的版本走 failed 状态，不抛未捕获异常', () async {
+    final c = container();
+    final n = notifier(c);
+    await n.start(
+      url: 'https://example.com/zlibx-v9.9.9.apk',
+      version: '9.9.9-../x',
+    );
+    final state = c.read(updateDownloadProvider);
+    expect(state.status, AppUpdateDownloadStatus.failed);
+    expect(state.error, AppUpdateDownloadError.download);
+  });
 }

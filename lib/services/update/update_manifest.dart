@@ -192,6 +192,32 @@ class UpdateManifest {
 bool isNewerVersion(String latest, String current) =>
     _compareVersions(latest, current) > 0;
 
+/// A version string safe to use as a label and inside a file name:
+/// it starts alphanumerically, then only version characters, at most
+/// 32 chars in total. A tag like `9.9.9-../x` fails it (S-5) — a
+/// compromised Release must not smuggle a path traversal into the APK
+/// save path.
+bool isSafeVersion(String version) =>
+    RegExp(r'^[0-9A-Za-z][0-9A-Za-z.+\-]{0,31}$').hasMatch(version);
+
+/// Whether [url] is an APK download address from this repo's own
+/// Releases: https, host exactly `github.com`, path under
+/// `/minglaiyo/zlibx/releases/download/` (compared lowercased —
+/// GitHub resolves repo paths case-insensitively). Anything else is
+/// refused, so a compromised Release cannot point the in-app
+/// downloader at another host or repo (S-5).
+bool isAllowedApkUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+    return false;
+  }
+  if (uri.userInfo.isNotEmpty) return false;
+  if (uri.host.toLowerCase() != 'github.com') return false;
+  return uri.path
+      .toLowerCase()
+      .startsWith('/minglaiyo/zlibx/releases/download/');
+}
+
 /// Like [Comparable.compareTo]: <0 if [a] is older, 0 if equal, >0 if newer.
 int _compareVersions(String a, String b) {
   final (aCore, aPre, aBuild) = _splitVersion(a);

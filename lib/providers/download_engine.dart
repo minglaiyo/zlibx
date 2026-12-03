@@ -31,6 +31,12 @@ const downloadRetryDelays = [
 bool isRetryableDownloadError(Object e) {
   if (e is DownloadNoProgressException) return true;
   if (e is DownloadTruncatedException) return true;
+  // S-7: an oversize or cleartext download is refused for this
+  // attempt, but another candidate may be fine — so it retries (and
+  // the engine switches candidates first). A single oversize URL
+  // just fails fast again on each retry, bounded by the retry table.
+  if (e is DownloadTooLargeException) return true;
+  if (e is DownloadInsecureUrlException) return true;
   if (e is StateError &&
       e.message.toString().startsWith('download truncated:')) {
     return true;
@@ -49,6 +55,15 @@ bool isRetryableDownloadError(Object e) {
     }
   }
   return false;
+}
+
+/// S-7: an external-source link must be https. Anything else —
+/// cleartext http, a relative URL, an unparseable one, or a bare
+/// scheme with no host — is refused for that attempt, so the engine
+/// moves on to the next candidate.
+bool isHttpsDownloadUrl(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 }
 
 /// Mutable per-round state shared by the `_runDownloadRound` stages
@@ -623,11 +638,21 @@ mixin _DownloadEngineMixin on _DownloadPathsMixin {
           }
 
           if (url != null) {
+            // S-7: an external-source link must be https — an http
+            // link is refused for this attempt, so the engine moves
+            // on to the next candidate instead of downloading over
+            // cleartext.
+            if (!isHttpsDownloadUrl(url)) {
+              throw const DownloadInsecureUrlException(
+                'external download URL is not https',
+              );
+            }
             // presetUrl 路径（外部源解析链接）：直接 stream 到本地，
             // 用独立 Dio，不带 z站 cookie / auth，也不带任何自定义头 —
-            // followRedirects 必须为 true：LibGen get.php 307 跳到 CDN
-            // 文件，不跟随会把重定向响应本身存成文件；跟随时不带上层
-            // 自定义头，所以跨主机跳转没有凭据外泄面（S5）。
+            // 重定向由 ResumableDownloader 手动跟随（S-7）：LibGen
+            // get.php 307 跳到 CDN 文件，不跟随会把重定向响应本身存
+            // 成文件；手动跟随只放 https 目标，所以跨主机跳转没有
+            // 凭据外泄面（S5）。
             // receiveTimeout: null = 不限接收超时：大文件慢速网络不能被打断。
             // The Dio is a single-use instance for this one download:
             // close it in a finally so a failed or cancelled download
@@ -909,6 +934,15 @@ mixin _DownloadEngineMixin on _DownloadPathsMixin {
       rethrow;
     } on DownloadMagicException {
       // Plan item 8: not the book — same treatment as an HTML answer.
+      if (pendingWriter != null) {
+        await pendingWriter.discard();
+      } else {
+        await _deletePartial(savePath);
+      }
+      rethrow;
+    } on DownloadTooLargeException {
+      // S-7: a download that can never fit under the cap leaves no
+      // partial behind — resuming it would only hit the cap again.
       if (pendingWriter != null) {
         await pendingWriter.discard();
       } else {

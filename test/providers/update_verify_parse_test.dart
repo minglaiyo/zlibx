@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zlibx/providers/update_provider.dart';
+import 'package:zlibx/services/update/update_manifest.dart';
 
 /// 更新校验信息解析(审查 B4,2026-11-20):sha256sums.txt 与
 /// apksigner --print-certs 输出的两种格式,小写归一,脏输入返 null。
@@ -94,6 +95,61 @@ void main() {
         isNull,
       );
       expect(UpdateNotifier.parseSha256SumsFor(null, 'a.apk'), isNull);
+    });
+  });
+
+  group('isSafeVersion', () {
+    test('正常版本通过：数字核心、预发布、build 号', () {
+      for (final v in ['1.7.5', '1.7.5+10705', '1.7.5-beta.1', '1.8.0']) {
+        expect(isSafeVersion(v), isTrue, reason: v);
+      }
+    });
+
+    test('带路径穿越 / 空白 / 过长的 tag 不通过', () {
+      for (final v in [
+        '9.9.9-../x',
+        '../x',
+        '1.7.5/x',
+        '1.7.5 ',
+        '',
+        'a' * 33,
+      ]) {
+        expect(isSafeVersion(v), isFalse, reason: v);
+      }
+    });
+  });
+
+  group('isAllowedApkUrl', () {
+    test('本仓库 releases/download 下的 https 地址放行', () {
+      expect(
+        isAllowedApkUrl(
+          'https://github.com/minglaiyo/zlibx/releases/download/v1.7.5/zlibx-v1.7.5.apk',
+        ),
+        isTrue,
+      );
+      // GitHub 仓库路径大小写不敏感。
+      expect(
+        isAllowedApkUrl(
+          'https://github.com/Minglaiyo/Zlibx/releases/download/V1.7.5/X.APK',
+        ),
+        isTrue,
+      );
+    });
+
+    test('http、非 github、非本仓库、非 download 路径都拒绝', () {
+      for (final url in [
+        'http://github.com/minglaiyo/zlibx/releases/download/v1.7.5/a.apk',
+        'https://evil.com/minglaiyo/zlibx/releases/download/v1.7.5/a.apk',
+        'https://github.com/other/zlibx/releases/download/v1.7.5/a.apk',
+        'https://github.com/minglaiyo/zlibx/releases',
+        'https://github.com/minglaiyo/zlibx/releases/tag/v1.7.5',
+        'https://sub.github.com/minglaiyo/zlibx/releases/download/a.apk',
+        'https://github.com@evil.com/minglaiyo/zlibx/releases/download/a.apk',
+        'not a url',
+        '',
+      ]) {
+        expect(isAllowedApkUrl(url), isFalse, reason: url);
+      }
     });
   });
 }

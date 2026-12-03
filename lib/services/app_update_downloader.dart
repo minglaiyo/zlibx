@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../services/http_client.dart';
 import '../services/resumable_downloader.dart';
 import 'app_install.dart';
+import 'update/update_manifest.dart';
 
 /// 应用内更新下载的状态机（计划一第 12–14 项）。
 ///
@@ -116,8 +117,19 @@ class AppUpdateDownloader extends Notifier<AppUpdateDownloadState> {
 
   /// 更新 APK 的保存路径：`<外部专属目录>/updates/zlibx-v<版本>.apk`，
   /// 外部存储不可用时回落到应用私有目录。
+  ///
+  /// S-5：版本直接拼进文件路径，先校验它是个合规的版本号——一个
+  /// 带 `../` 的 tag 绝不能在这里变成目录穿越；不合规时抛
+  /// [ArgumentError]，调用方按失败状态走（见 [start]）。
   @visibleForTesting
   static Future<String> apkSavePath(String version) async {
+    if (!isSafeVersion(version)) {
+      throw ArgumentError.value(
+        version,
+        'version',
+        'not a safe version string',
+      );
+    }
     final external = await getExternalStorageDirectory().catchError(
       (_) => null,
     );
@@ -135,7 +147,19 @@ class AppUpdateDownloader extends Notifier<AppUpdateDownloadState> {
     String? expectedSha256,
   }) async {
     if (state.status == AppUpdateDownloadStatus.downloading) return;
-    final savePath = await apkSavePath(version);
+    // S-5：不合规的版本号不进下载——直接走失败状态，不抛未捕获异常。
+    final String savePath;
+    try {
+      savePath = await apkSavePath(version);
+    } on ArgumentError {
+      state = AppUpdateDownloadState(
+        status: AppUpdateDownloadStatus.failed,
+        error: AppUpdateDownloadError.download,
+        version: version,
+        apkUrl: url,
+      );
+      return;
+    }
     _pauseRequested = false;
     _cancelRequested = false;
     final runId = ++_runId;
@@ -354,7 +378,12 @@ class AppUpdateDownloader extends Notifier<AppUpdateDownloadState> {
   Future<String?> _currentSavePath() async {
     final version = state.version;
     if (version == null) return null;
-    return apkSavePath(version);
+    try {
+      return await apkSavePath(version);
+    } on ArgumentError {
+      // S-5：旧状态里万一躺着不合规的版本，路径算不出来就当没有。
+      return null;
+    }
   }
 
   static Future<void> _deletePartial(String savePath) async {

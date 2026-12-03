@@ -60,7 +60,10 @@ class WebRoutes {
   /// normalised to lowercase on entry. [snapshot] is the frozen book
   /// list the routes read; [onRequestDownload] answers
   /// /request-download (null degrades that route to an explanatory
-  /// page).
+  /// page). [remoteAddress] is the peer the socket saw and
+  /// [accessToken] the current one-time token: both feed the access
+  /// gate (private peer, IP-literal Host, token) — see [_gate]. A
+  /// null peer or token fails closed.
   Future<WebResponse> handleRequest({
     required String method,
     required String path,
@@ -68,6 +71,8 @@ class WebRoutes {
     Map<String, String> headers = const <String, String>{},
     required WebSnapshot snapshot,
     RequestDownloadHandler? onRequestDownload,
+    InternetAddress? remoteAddress,
+    String? accessToken,
   }) async {
     try {
       // Header names are case-insensitive: the dispatcher already
@@ -78,6 +83,17 @@ class WebRoutes {
         for (final entry in headers.entries)
           entry.key.toLowerCase(): entry.value,
       };
+      // Every route — icons included — passes the access gate first:
+      // a public-network peer, a domain Host, or a missing token is
+      // refused before any routing or file access happens.
+      final gated = _gate(
+        path: path,
+        query: query,
+        headers: lowerHeaders,
+        remoteAddress: remoteAddress,
+        accessToken: accessToken,
+      );
+      if (gated != null) return gated;
       final normalizedMethod = method.toUpperCase();
       if (normalizedMethod != 'GET' && normalizedMethod != 'HEAD') {
         return WebResponse.plain(HttpStatus.methodNotAllowed, 'Method Not Allowed');
@@ -136,6 +152,156 @@ class WebRoutes {
       );
     }
   }
+
+  /// The access gate: private peer, IP-literal Host, access token.
+  /// Returns null when the request may proceed, else the refusal.
+  ///
+  /// The service listens on 0.0.0.0 with no authentication of its
+  /// own, so the gate is the only thing standing between the book
+  /// shelf and anyone on the same network — a café or hotel Wi-Fi
+  /// included. Order is deliberate: peer first (a public-network
+  /// request is refused whatever else it carries), then Host (a
+  /// domain Host is a DNS-rebinding probe), then the token.
+  ///
+  /// The token arrives either as the `zlibx_t` cookie or as the `t`
+  /// query parameter. A query token that checks out sets the cookie
+  /// and 302s to the same URL without `t`, so the token never stays
+  /// in history or Referer headers. The token itself is never
+  /// written to any log or any response body.
+  WebResponse? _gate({
+    required String path,
+    required Map<String, String> query,
+    required Map<String, String> headers,
+    required InternetAddress? remoteAddress,
+    required String? accessToken,
+  }) {
+    if (remoteAddress == null || !_isPrivatePeer(remoteAddress)) {
+      return WebResponse.plain(HttpStatus.forbidden, 'Forbidden');
+    }
+    if (_hostIp(headers['host']) == null) {
+      return WebResponse.plain(HttpStatus.badRequest, 'Bad Request');
+    }
+    if (accessToken != null && accessToken.isNotEmpty) {
+      if (_tokenMatches(_cookieToken(headers['cookie']), accessToken)) {
+        return null;
+      }
+      final queryToken = query['t'];
+      if (queryToken != null && _constantTimeEquals(queryToken, accessToken)) {
+        final rest = <String, String>{
+          for (final entry in query.entries)
+            if (entry.key != 't') entry.key: entry.value,
+        };
+        final target = rest.isEmpty
+            ? path
+            : Uri(path: path, queryParameters: rest).toString();
+        return WebResponse.redirect(
+          target,
+          setCookie:
+              'zlibx_t=$accessToken; HttpOnly; SameSite=Strict; Path=/',
+        );
+      }
+    }
+    return WebResponse.plain(
+      HttpStatus.unauthorized,
+      _renderer.strings.unauthorized,
+    );
+  }
+
+  /// Constant-time string comparison, so a wrong token takes the
+  /// same time whatever its prefix shares with the real one.
+  static bool _constantTimeEquals(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  /// True when [token] is a presented token equal to the expected
+  /// one; a missing or empty presentation never matches.
+  static bool _tokenMatches(String? token, String expected) {
+    return token != null &&
+        token.isNotEmpty &&
+        _constantTimeEquals(token, expected);
+  }
+
+  /// The `zlibx_t` value out of a Cookie header, or null when the
+  /// cookie is absent. Values are trimmed; a quoted value is
+  /// unquoted (browsers do not quote it, but be liberal).
+  static String? _cookieToken(String? cookieHeader) {
+    if (cookieHeader == null) return null;
+    for (final part in cookieHeader.split(';')) {
+      final pair = part.trim();
+      if (!pair.startsWith('zlibx_t=')) continue;
+      var value = pair.substring('zlibx_t='.length).trim();
+      if (value.length >= 2 &&
+          value.startsWith('"') &&
+          value.endsWith('"')) {
+        value = value.substring(1, value.length - 1);
+      }
+      return value;
+    }
+    return null;
+  }
+
+  /// True for peers on a private network: loopback, link-local and
+  /// RFC1918 for IPv4; loopback, link-local and unique-local (ULA)
+  /// for IPv6. Anything else — a public address, a multicast
+  /// address, or no peer at all — is not private.
+  static bool _isPrivatePeer(InternetAddress address) {
+    if (address.isLoopback || address.isLinkLocal) return true;
+    final bytes = address.rawAddress;
+    if (bytes.length == 4) {
+      return bytes[0] == 10 ||
+          (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+          (bytes[0] == 192 && bytes[1] == 168);
+    }
+    if (bytes.length == 16) {
+      // ULA fc00::/7: first byte 0xfc or 0xfd.
+      return bytes[0] == 0xfc || bytes[0] == 0xfd;
+    }
+    return false;
+  }
+
+  /// The Host header's IP literal, or null when the Host is missing,
+  /// empty, or a domain name. A port suffix is stripped first:
+  /// "192.168.1.5:8080" and "[::1]:8080" both parse; "evil.example"
+  /// and "evil.example:8080" do not. A bare IPv6 literal without
+  /// brackets also parses.
+  static String? _hostIp(String? host) {
+    if (host == null) return null;
+    final value = host.trim();
+    if (value.isEmpty) return null;
+    if (value.startsWith('[')) {
+      final end = value.indexOf(']');
+      if (end < 0) return null;
+      final literal = value.substring(1, end);
+      return InternetAddress.tryParse(literal) != null ? literal : null;
+    }
+    if (InternetAddress.tryParse(value) != null) return value;
+    final colon = value.lastIndexOf(':');
+    if (colon > 0) {
+      final candidate = value.substring(0, colon);
+      if (InternetAddress.tryParse(candidate) != null) return candidate;
+    }
+    return null;
+  }
+
+  /// Response headers for the reader surface (/read and
+  /// /reader-assets). Conservative on purpose: they block plugin
+  /// objects, cross-origin framing and MIME sniffing without
+  /// touching script loading, so the reader's own scripts keep
+  /// working. Book-content scripts are stopped separately — the
+  /// boot script refuses them and the vendored loader injects a
+  /// script-src 'none' meta into each book document.
+  static const Map<String, String> _readerSecurityHeaders =
+      <String, String>{
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy':
+            "object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+      };
 
   /// Strict index parse: digits only, within the snapshot's files.
   int? _fileIndex(WebSnapshot snapshot, List<String> segments) {
@@ -404,6 +570,7 @@ class WebRoutes {
         title: entry.title,
         bookKey: fnv1a64Hex(entry.location),
       ),
+      extraHeaders: _readerSecurityHeaders,
     );
   }
 
@@ -466,6 +633,7 @@ class WebRoutes {
         // ~200 KB of reader JS; no need to re-fetch it (one TCP
         // connection per file, no keep-alive) on every book open.
         'Cache-Control': 'public, max-age=600',
+        ..._readerSecurityHeaders,
       },
       body: Uint8List.fromList(bytes),
     );

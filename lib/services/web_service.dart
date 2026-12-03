@@ -37,7 +37,9 @@
 //    zip is generated on the fly (`StreamingZip`), and TXT -> EPUB
 //    conversion runs in a background isolate and is served from its
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -119,6 +121,32 @@ class WebService extends ChangeNotifier {
   /// when the caller did not provide it — that route then degrades.
   RequestDownloadHandler? _onRequestDownload;
 
+  /// The one-time access token for this run: fresh on every [start],
+  /// dead on [stop]. Shown in the settings page's URL and QR code;
+  /// the gate in [WebRoutes] checks it against the `zlibx_t` cookie
+  /// or the `t` query parameter. Never written to any log.
+  String? _accessToken;
+
+  /// The current access token, or null while stopped.
+  String? get accessToken => _accessToken;
+
+  /// Replace the running token with a fresh one. The settings page
+  /// offers this as "regenerate token": old QR codes and cookies
+  /// stop working at once. No-op while stopped.
+  void regenerateToken() {
+    if (_server == null) return;
+    _accessToken = _newToken();
+    notifyListeners();
+  }
+
+  /// One fresh token: 16 random bytes, base64url (no padding, so it
+  /// is safe in a URL query and a cookie value alike).
+  static String _newToken() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    return base64UrlEncode(bytes);
+  }
+
   bool get isRunning => _server != null;
 
   /// The port actually bound, or null when stopped.
@@ -159,6 +187,9 @@ class WebService extends ChangeNotifier {
     _palette = palette;
     _renderer.replace(strings: strings, palette: palette);
     _onRequestDownload = onRequestDownload;
+    // A fresh token for every run: a token from an earlier run never
+    // works again, and stopping the server kills the current one.
+    _accessToken = _newToken();
     HttpServer server;
     try {
       server = await HttpServer.bind(
@@ -283,6 +314,7 @@ class WebService extends ChangeNotifier {
     final server = _server;
     if (server == null) return;
     _server = null;
+    _accessToken = null;
     _liveDebounce?.cancel();
     _routes.clearPathCache();
     await server.close(force: true);
@@ -305,6 +337,7 @@ class WebService extends ChangeNotifier {
         path: request.uri.path,
         query: request.uri.queryParameters,
         headers: headers,
+        remoteAddress: request.connectionInfo?.remoteAddress,
       );
       final httpResponse = request.response;
       httpResponse.statusCode = response.status;
@@ -355,15 +388,17 @@ class WebService extends ChangeNotifier {
   /// decoded request path (query string already stripped);
   /// [query] is the decoded query string, used by /search;
   /// [headers] may use any casing (only `range` is read); keys are
-  /// normalised to lowercase on entry.
+  /// normalised to lowercase on entry. [remoteAddress] is the peer
+  /// the socket saw (null fails the gate closed).
   ///
-  /// Delegates to [WebRoutes.handleRequest] with the current snapshot
-  /// and download callback.
+  /// Delegates to [WebRoutes.handleRequest] with the current snapshot,
+  /// the download callback, the peer address and the current token.
   Future<WebResponse> handleRequest({
     required String method,
     required String path,
     Map<String, String> query = const <String, String>{},
     Map<String, String> headers = const <String, String>{},
+    InternetAddress? remoteAddress,
   }) =>
       _routes.handleRequest(
         method: method,
@@ -372,5 +407,7 @@ class WebService extends ChangeNotifier {
         headers: headers,
         snapshot: _snapshot,
         onRequestDownload: _onRequestDownload,
+        remoteAddress: remoteAddress,
+        accessToken: _accessToken,
       );
 }

@@ -276,6 +276,12 @@ function makeView() {
   });
   v.addEventListener('link', onBookLink);
   v.addEventListener('load', (e) => {
+    // Book scripts never run: a book is untrusted third-party
+    // content, so a script resource from the book is refused here.
+    // (Inline scripts inside a chapter never reach this event; the
+    // vendored loader injects a script-src 'none' meta into each
+    // book document to stop those.)
+    if (e.detail && e.detail.isScript) e.detail.allow = false;
     // Shortcuts must also work while focus is inside the book iframe.
     const doc = e.detail && e.detail.doc;
     if (doc) {

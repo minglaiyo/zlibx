@@ -130,8 +130,9 @@ void main() {
     expect(find.text('Unread'), findsOneWidget);
     expect(find.text('In progress'), findsOneWidget);
     expect(find.text('Completed'), findsOneWidget);
-    // Nothing marked yet: no check mark in the menu.
-    expect(find.byIcon(Icons.check), findsNothing);
+    // Nothing marked yet: the default (Unread) is the current status,
+    // so its row carries the check mark.
+    expect(find.byIcon(Icons.check), findsOneWidget);
 
     await tester.tap(find.text('In progress'));
     await tester.pumpAndSettle();

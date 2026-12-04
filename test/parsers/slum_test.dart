@@ -118,6 +118,58 @@ void main() {
         isEmpty,
       );
     });
+
+    test('#124: Anna file servers and the software archive are skipped', () {
+      const html = '''
+<div class="card" id="annas.dl1">
+<a class="card-title" href="https://yqrii5.org">annas.dl1</a>
+<span class="status-badge up">UP</span>
+</div>
+<div class="card" id="annas.dl2">
+<a class="card-title" href="https://wbsg8v.xyz">annas.dl2</a>
+<span class="status-badge up">UP</span>
+</div>
+<div class="card" id="annas.software">
+<a class="card-title" href="https://software.example.org">Software</a>
+<span class="status-badge up">UP</span>
+</div>
+<div class="card" id="annas-archive.org">
+<a class="card-title" href="https://annas-archive.org">Anna's Archive</a>
+<span class="status-badge protected">PROTECTED</span>
+<strong>Protected Site</strong><span>DDoS-Guard</span>
+</div>
+''';
+      final sites = parseSlumPage(
+        html,
+        service: MirrorService.annasArchive,
+      );
+      expect(sites.length, 1);
+      expect(sites.single.host, 'annas-archive.org');
+    });
+
+    test('#124: a file server never sorts first for Anna search', () {
+      const html = '''
+<div class="card" id="annas.dl1">
+<a class="card-title" href="https://yqrii5.org">annas.dl1</a>
+<span class="status-badge up">UP</span>
+<div>Latency: 10ms</div>
+</div>
+<div class="card" id="annas-archive.org">
+<a class="card-title" href="https://annas-archive.org">Anna's Archive</a>
+<span class="status-badge protected">PROTECTED</span>
+<strong>Protected Site</strong><span>DDoS-Guard</span>
+<div>Latency: 456ms</div>
+</div>
+''';
+      final sorted = sortSlumSites(
+        parseSlumPage(html, service: MirrorService.annasArchive),
+      );
+      expect(sorted.single.host, 'annas-archive.org');
+      expect(
+        sorted.map((s) => s.host),
+        isNot(contains('yqrii5.org')),
+      );
+    });
   });
 
   group('sortSlumSites', () {

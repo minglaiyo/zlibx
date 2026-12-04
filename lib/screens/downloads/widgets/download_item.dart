@@ -15,7 +15,9 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../models/display_book.dart';
+import '../../../models/reading_status.dart';
 import '../../../providers/download_provider.dart';
+import '../../../providers/reading_status_provider.dart';
 import '../../../providers/shelf_categories_provider.dart';
 import '../../../screens/favorites/category_actions.dart';
 import '../../../services/media_store.dart';
@@ -27,6 +29,7 @@ import '../../../utils/date_text.dart';
 import '../../../utils/error_text.dart';
 import '../../../utils/file_utils.dart';
 import '../../../widgets/confirm_dialog.dart';
+import 'reading_status_selector.dart';
 
 class DownloadItem extends ConsumerWidget {
   const DownloadItem({super.key, required this.id});
@@ -46,6 +49,14 @@ class DownloadItem extends ConsumerWidget {
         task.status == DownloadStatus.downloading ||
         task.status == DownloadStatus.pending;
     final isComplete = task.status == DownloadStatus.completed;
+    // Manual reading status (ported from OpenlibExtended b064ab4):
+    // per-row select so only this row rebuilds when its status
+    // changes. Unread is the default (no stored key).
+    final readingStatus = ref.watch(
+      readingStatusProvider.select(
+        (statuses) => statuses[task.id] ?? ReadingStatus.unread,
+      ),
+    );
     final source = task.source;
     final details = [
       // #143：来源标最前面（z站 / Anna's Archive / LibGen）。没存
@@ -65,212 +76,239 @@ class DownloadItem extends ConsumerWidget {
       if (task.downloadedAt != null) formatDownloadDate(task.downloadedAt!),
     ].join(' · ');
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(9),
-                  child: SizedBox(
-                    width: 64,
-                    height: 92,
-                    child: task.book.cover?.isNotEmpty == true
-                        ? CachedNetworkImage(
-                            imageUrl: task.book.cover!,
-                            cacheManager: coverCacheManager,
-                            fit: BoxFit.cover,
-                            memCacheWidth: coverCacheWidth(64, context),
-                            memCacheHeight: coverCacheHeight(92, context),
-                            // Same placeholder the shelf and search
-                            // grids use: one no-cover visual everywhere
-                            // (external-source thumbnails die often).
-                            errorWidget: (_, __, ___) =>
-                                const CoverPlaceholder.static(),
-                          )
-                        : const CoverPlaceholder.static(),
+    // Long-press a completed card opens the reading-status manage
+    // sheet; other states have no status to manage.
+    return GestureDetector(
+      onLongPress: isComplete
+          ? () => showReadingStatusSheet(
+              context,
+              ref,
+              bookId: task.id,
+              title: task.book.title,
+            )
+          : null,
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: SizedBox(
+                      width: 64,
+                      height: 92,
+                      child: task.book.cover?.isNotEmpty == true
+                          ? CachedNetworkImage(
+                              imageUrl: task.book.cover!,
+                              cacheManager: coverCacheManager,
+                              fit: BoxFit.cover,
+                              memCacheWidth: coverCacheWidth(64, context),
+                              memCacheHeight: coverCacheHeight(92, context),
+                              // Same placeholder the shelf and search
+                              // grids use: one no-cover visual everywhere
+                              // (external-source thumbnails die often).
+                              errorWidget: (_, __, ___) =>
+                                  const CoverPlaceholder.static(),
+                            )
+                          : const CoverPlaceholder.static(),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        task.book.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          height: 1.25,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        task.book.author?.isNotEmpty == true
-                            ? task.book.author!
-                            : l.unknownAuthor,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      if (details.isNotEmpty) ...[
-                        const SizedBox(height: 7),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          details,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: cs.onSurfaceVariant),
+                          task.book.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          task.book.author?.isNotEmpty == true
+                              ? task.book.author!
+                              : l.unknownAuthor,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (details.isNotEmpty) ...[
+                          const SizedBox(height: 7),
+                          Text(
+                            details,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                        const SizedBox(height: 9),
+                        Row(
+                          children: [
+                            _statusLabel(context, l, task),
+                            // Manual reading status tag (unread shows
+                            // nothing — it is the default).
+                            if (readingStatus != ReadingStatus.unread) ...[
+                              const SizedBox(width: 6),
+                              ReadingStatusTag(
+                                key: ValueKey(
+                                  'reading-status-tag-${task.id}',
+                                ),
+                                status: readingStatus,
+                              ),
+                            ],
+                          ],
                         ),
                       ],
-                      const SizedBox(height: 9),
-                      _statusLabel(context, l, task),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (isActive) ...[
-              const SizedBox(height: 12),
-              LinearProgressIndicator(
-                value:
-                    task.status == DownloadStatus.pending || task.progress <= 0
-                    ? null
-                    : task.progress,
-                minHeight: 5,
-                borderRadius: BorderRadius.circular(5),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                task.status == DownloadStatus.pending
-                    ? l.downloadPreparing
-                    : '${(task.progress * 100).round()}%',
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ],
-            if (task.status == DownloadStatus.error) ...[
-              const SizedBox(height: 8),
-              Text(
-                task.wifiOnlyBlocked
-                    ? l.downloadWifiOnlyRequired
-                    : task.missingFile
-                    ? l.downloadFileMissing
-                    : task.quotaExceeded
-                    ? l.downloadQuotaExceeded
-                    : task.magicMismatch
-                    ? l.downloadMagicMismatch
-                    : task.needsFreshLink
-                    ? l.downloadFreshLinkRequired
-                    : task.error ?? l.downloadFailed,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: cs.error),
-              ),
-            ],
-            if (task.status == DownloadStatus.cancelled &&
-                task.needsFreshLink) ...[
-              const SizedBox(height: 8),
-              Text(
-                l.downloadFreshLinkRequired,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (isComplete)
-                  FilledButton.tonalIcon(
-                    onPressed: () => _openFile(context, ref, task),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: Text(l.openFile),
-                  )
-                else if (task.canRetry)
-                  FilledButton.tonalIcon(
-                    // 重试沿用原来的来源与直链（#143）：外部源的任务不
-                    // 传 presetUrl 会被当成 z 站下载，id 又对不上。
-                    // #95：指定文件夹也沿用，落在同一个地方。
-                    onPressed: () => ref
-                        .read(downloadProvider.notifier)
-                        .startDownload(
-                          task.book,
-                          presetUrl: task.presetUrl,
-                          fallbackUrls: task.fallbackUrls,
-                          source: task.source,
-                          customSubfolder: task.customSubfolder,
-                        ),
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: Text(l.retry),
-                  )
-                else if (task.status == DownloadStatus.paused)
-                  TextButton.icon(
-                    onPressed: () => ref
-                        .read(downloadProvider.notifier)
-                        .resumeDownload(task.id),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: Text(l.resumeDownload),
-                  )
-                else if (isActive) ...[
-                  // 暂停：网络层立即停，.part 保留（继续时断点续传）。
-                  TextButton.icon(
-                    onPressed: () => ref
-                        .read(downloadProvider.notifier)
-                        .pauseDownload(task.id),
-                    icon: const Icon(Icons.pause_rounded, size: 18),
-                    label: Text(l.pauseDownload),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => ref
-                        .read(downloadProvider.notifier)
-                        .cancelDownload(task.id),
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    label: Text(l.cancel),
+                    ),
                   ),
                 ],
-                const Spacer(),
-                PopupMenuButton<String>(
-                  tooltip: l.more,
-                  onSelected: (value) => _onMenu(context, ref, task, value),
-                  itemBuilder: (_) => [
-                    // 排队中（pending）可置顶（E2）：下一个空出的槽位
-                    // 给这本。
-                    if (task.status == DownloadStatus.pending)
-                      PopupMenuItem(
-                        value: 'pin',
-                        child: Text(l.downloadPinToTop),
-                      ),
-                    if (isComplete) ...[
-                      PopupMenuItem(
-                        value: 'category',
-                        child: Text(l.shelfAddToCategory),
-                      ),
-                      PopupMenuItem(
-                        value: 'details',
-                        child: Text(l.fileDetails),
-                      ),
-                      PopupMenuItem(value: 'share', child: Text(l.share)),
-                      const PopupMenuDivider(),
-                    ],
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(
-                        isComplete
-                            ? l.downloadDeleteFile
-                            : l.downloadRemoveRecord,
-                      ),
-                    ),
-                  ],
-                  icon: const Icon(Icons.more_horiz_rounded),
+              ),
+              if (isActive) ...[
+                const SizedBox(height: 12),
+                LinearProgressIndicator(
+                  value:
+                      task.status == DownloadStatus.pending || task.progress <= 0
+                      ? null
+                      : task.progress,
+                  minHeight: 5,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  task.status == DownloadStatus.pending
+                      ? l.downloadPreparing
+                      : '${(task.progress * 100).round()}%',
+                  style: Theme.of(context).textTheme.labelSmall,
                 ),
               ],
-            ),
-          ],
+              if (task.status == DownloadStatus.error) ...[
+                const SizedBox(height: 8),
+                Text(
+                  task.wifiOnlyBlocked
+                      ? l.downloadWifiOnlyRequired
+                      : task.missingFile
+                      ? l.downloadFileMissing
+                      : task.quotaExceeded
+                      ? l.downloadQuotaExceeded
+                      : task.magicMismatch
+                      ? l.downloadMagicMismatch
+                      : task.needsFreshLink
+                      ? l.downloadFreshLinkRequired
+                      : task.error ?? l.downloadFailed,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: cs.error),
+                ),
+              ],
+              if (task.status == DownloadStatus.cancelled &&
+                  task.needsFreshLink) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l.downloadFreshLinkRequired,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (isComplete)
+                    FilledButton.tonalIcon(
+                      onPressed: () => _openFile(context, ref, task),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      label: Text(l.openFile),
+                    )
+                  else if (task.canRetry)
+                    FilledButton.tonalIcon(
+                      // 重试沿用原来的来源与直链（#143）：外部源的任务不
+                      // 传 presetUrl 会被当成 z 站下载，id 又对不上。
+                      // #95：指定文件夹也沿用，落在同一个地方。
+                      onPressed: () => ref
+                          .read(downloadProvider.notifier)
+                          .startDownload(
+                            task.book,
+                            presetUrl: task.presetUrl,
+                            fallbackUrls: task.fallbackUrls,
+                            source: task.source,
+                            customSubfolder: task.customSubfolder,
+                          ),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: Text(l.retry),
+                    )
+                  else if (task.status == DownloadStatus.paused)
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(downloadProvider.notifier)
+                          .resumeDownload(task.id),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: Text(l.resumeDownload),
+                    )
+                  else if (isActive) ...[
+                    // 暂停：网络层立即停，.part 保留（继续时断点续传）。
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(downloadProvider.notifier)
+                          .pauseDownload(task.id),
+                      icon: const Icon(Icons.pause_rounded, size: 18),
+                      label: Text(l.pauseDownload),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(downloadProvider.notifier)
+                          .cancelDownload(task.id),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      label: Text(l.cancel),
+                    ),
+                  ],
+                  const Spacer(),
+                  PopupMenuButton<String>(
+                    tooltip: l.more,
+                    onSelected: (value) => _onMenu(context, ref, task, value),
+                    itemBuilder: (_) => [
+                      // 排队中（pending）可置顶（E2）：下一个空出的槽位
+                      // 给这本。
+                      if (task.status == DownloadStatus.pending)
+                        PopupMenuItem(
+                          value: 'pin',
+                          child: Text(l.downloadPinToTop),
+                        ),
+                      if (isComplete) ...[
+                        PopupMenuItem(
+                          value: 'category',
+                          child: Text(l.shelfAddToCategory),
+                        ),
+                        PopupMenuItem(
+                          value: 'details',
+                          child: Text(l.fileDetails),
+                        ),
+                        PopupMenuItem(value: 'share', child: Text(l.share)),
+                        const PopupMenuDivider(),
+                      ],
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          isComplete
+                              ? l.downloadDeleteFile
+                              : l.downloadRemoveRecord,
+                        ),
+                      ),
+                    ],
+                    icon: const Icon(Icons.more_horiz_rounded),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

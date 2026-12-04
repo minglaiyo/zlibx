@@ -540,6 +540,12 @@
     }
   },
   "readerSessionWriteFailed": "리더 세션을 기록하지 못했습니다. 다시 로그인한 후 시도하세요.",
+  "readingStatus": "독서 상태",
+  "readingStatusAll": "전체",
+  "readingStatusSaveFailed": "독서 상태를 저장할 수 없습니다. 다시 시도해 주세요.",
+  "statusCompleted": "읽음",
+  "statusInProgress": "읽는 중",
+  "statusUnread": "읽지 않음",
   "recentAccount": "최근 사용한 계정",
   "adaptiveGridColumns": "카드 열 수",
   "adaptiveGridColumnsDesc": "홈, 최신, 인기, 유사, 검색 결과의 도서 격자를 창 너비에 맞게 배치합니다. 끄면 이전 레이아웃(휴대폰 2열)을 유지합니다.",

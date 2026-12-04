@@ -540,6 +540,12 @@
     }
   },
   "readerSessionWriteFailed": "リーダーセッションの書き込みに失敗しました。再度ログインしてお試しください。",
+  "readingStatus": "読書状況",
+  "readingStatusAll": "すべて",
+  "readingStatusSaveFailed": "読書状況を保存できませんでした。もう一度お試しください。",
+  "statusCompleted": "読了",
+  "statusInProgress": "読書中",
+  "statusUnread": "未読",
   "recentAccount": "最近使用したアカウント",
   "adaptiveGridColumns": "カード列数",
   "adaptiveGridColumnsDesc": "ホーム・最新・人気・類似・検索結果のブックグリッドをウィンドウ幅に合わせて配置します。オフにすると従来のレイアウト（スマートフォンでは2列）を維持します。",

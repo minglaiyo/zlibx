@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../models/reading_status.dart';
 import '../../providers/download_provider.dart';
 import '../../utils/app_snack.dart';
 import '../../utils/file_utils.dart';
@@ -22,6 +23,10 @@ class _LocalDownloadsScreenState extends ConsumerState<LocalDownloadsScreen> {
   /// 已完成列表的分类筛选：null = 全部；`kShelfUncategorizedId` =
   /// 未分类；其余 = 分类 id。分类树与书架共用一份（方案 C1）。
   String? _completedFilter;
+
+  /// 已完成列表的阅读状态筛选：null = 全部状态；其余 = 仅该状态，
+  /// 与分类筛选叠加。
+  ReadingStatus? _statusFilter;
 
   /// Open the downloads folder (Download/zlibx); failure shows a snack.
   Future<void> _openFolder() async {
@@ -88,6 +93,9 @@ class _LocalDownloadsScreenState extends ConsumerState<LocalDownloadsScreen> {
                     filter: _completedFilter,
                     onFilterChanged: (value) =>
                         setState(() => _completedFilter = value),
+                    statusFilter: _statusFilter,
+                    onStatusFilterChanged: (value) =>
+                        setState(() => _statusFilter = value),
                   ),
                 ],
               ),

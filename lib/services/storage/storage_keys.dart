@@ -61,6 +61,14 @@ const String kDownloadedBookMetadataKey = 'downloaded_book_metadata';
 /// 触不到；上限只防长期膨胀。
 const int kDownloadedBookMetadataCap = 5000;
 
+/// 阅读状态逐条键（OpenlibExtended 手动阅读状态移植）：每本书一个
+/// `readingStatus:<bookId>` 键，值是状态 key（'unread' | 'inProgress'
+/// | 'completed'）；未读不存键（缺省即未读），清状态就是删键。与 `dl:`
+/// 记录同在 library 盒里，备份整盒导出时状态自动跟着走。
+const String kReadingStatusPrefix = 'readingStatus:';
+
+String readingStatusKeyFor(String bookId) => '$kReadingStatusPrefix$bookId';
+
 /// Book-detail extras cache blob key (library box) + entry cap.
 const String kBookDetailExtrasKey = 'book_detail_extras';
 const int kBookDetailExtrasCap = 2000;

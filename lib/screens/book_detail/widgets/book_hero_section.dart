@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../models/display_book.dart';
+import '../../../models/reading_status.dart';
 import '../../../providers/books_provider.dart';
+import '../../../providers/reading_status_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_metrics.dart';
 import '../../../theme/motion.dart';
@@ -21,10 +23,16 @@ class BookHeroSection extends ConsumerStatefulWidget {
   final DisplayBook book;
   final bool isFavorited;
 
+  /// The book is downloaded on this device: show the reading-status
+  /// menu in the top bar (ported from OpenlibExtended b064ab4).
+  /// Not downloaded → no status to manage, the menu stays hidden.
+  final bool isDownloaded;
+
   const BookHeroSection({
     super.key,
     required this.book,
     required this.isFavorited,
+    this.isDownloaded = false,
   });
 
   @override
@@ -108,6 +116,11 @@ class _BookHeroSectionState extends ConsumerState<BookHeroSection> {
             ),
           ),
           actions: [
+            if (widget.isDownloaded)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _ReadingStatusMenuButton(bookId: widget.book.id),
+              ),
             if (widget.book.isZLibrary)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -333,6 +346,59 @@ class _HeroRatingBadge extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// Reading-status menu in the detail top bar (ported from
+// OpenlibExtended b064ab4): only rendered when the book is
+// downloaded. The current status carries a check mark; picking one
+// saves it, a failed save shows a snack and leaves the old status.
+class _ReadingStatusMenuButton extends ConsumerWidget {
+  const _ReadingStatusMenuButton({required this.bookId});
+
+  final String bookId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final current = ref.watch(
+      readingStatusProvider.select(
+        (statuses) => statuses[bookId] ?? ReadingStatus.unread,
+      ),
+    );
+    final labels = <ReadingStatus, String>{
+      ReadingStatus.unread: l10n.statusUnread,
+      ReadingStatus.inProgress: l10n.statusInProgress,
+      ReadingStatus.completed: l10n.statusCompleted,
+    };
+    return PopupMenuButton<ReadingStatus>(
+      key: const ValueKey('reading-status-menu'),
+      tooltip: l10n.readingStatus,
+      icon: const Icon(Icons.menu_book_rounded, size: 22),
+      onSelected: (status) async {
+        try {
+          await ref
+              .read(readingStatusProvider.notifier)
+              .setStatus(bookId, status);
+        } catch (_) {
+          if (context.mounted) {
+            showAppSnack(context, l10n.readingStatusSaveFailed);
+          }
+        }
+      },
+      itemBuilder: (_) => [
+        for (final status in ReadingStatus.values)
+          PopupMenuItem(
+            value: status,
+            child: Row(
+              children: [
+                Expanded(child: Text(labels[status]!)),
+                if (current == status) const Icon(Icons.check, size: 18),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

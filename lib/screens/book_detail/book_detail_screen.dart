@@ -132,7 +132,11 @@ class BookDetailScreen extends ConsumerWidget {
         physics: const BouncingScrollPhysics(),
         slivers: [
           // ── 1. 封面与滚动导航 ──
-          BookHeroSection(book: book.toDisplay(), isFavorited: isFavorited),
+          BookHeroSection(
+            book: book.toDisplay(),
+            isFavorited: isFavorited,
+            isDownloaded: isCompleted,
+          ),
 
           if (details?.isLoading ?? false) const _DetailLoadingBar(),
           if (details?.hasError ?? false)
@@ -187,6 +191,18 @@ class _ExternalBookDetail extends ConsumerWidget {
         : annasBookDetailsProvider(bookData.link);
     final details = ref.watch(detailsProvider);
     final info = details.valueOrNull;
+    // Same downloaded check as the z-site page: the reading-status
+    // menu only appears once this book is on the device.
+    final isDownloaded =
+        ref.watch(
+          downloadProvider.select(
+            (tasks) => tasks.any(
+              (task) =>
+                  task.id == displayBook.id &&
+                  task.status == DownloadStatus.completed,
+            ),
+          ),
+        );
 
     return Scaffold(
       // Download only makes sense once the info (mirror + md5) is known.
@@ -198,7 +214,11 @@ class _ExternalBookDetail extends ConsumerWidget {
         slivers: [
           // The favorite button is hidden for non-z站 books (the hero only
           // shows it when book.isZLibrary), so isFavorited is always false.
-          BookHeroSection(book: displayBook, isFavorited: false),
+          BookHeroSection(
+            book: displayBook,
+            isFavorited: false,
+            isDownloaded: isDownloaded,
+          ),
 
           if (details.isLoading) const _DetailLoadingBar(),
           if (details.hasError)

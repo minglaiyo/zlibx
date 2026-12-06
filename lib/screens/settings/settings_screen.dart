@@ -12,6 +12,7 @@ import 'widgets/backup_restore_section.dart';
 import 'widgets/blocked_keywords_section.dart';
 import 'widgets/donation_key_section.dart';
 import 'widgets/download_path_section.dart';
+import 'widgets/kindle_section.dart';
 import 'widgets/language_section.dart';
 import 'widgets/network_section.dart';
 import 'widgets/privacy_section.dart';
@@ -90,6 +91,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
 
             const SizedBox(height: 20),
+
+            // ── Send to Kindle ───────────────────────────────────────
+            const KindleSection(),
 
             // ── Theme ────────────────────────────────────────────────
             const ThemeSection(),

@@ -59,6 +59,10 @@ dependencies:
   # HTTP & Network
   dio: ^5.4.3+1
   crypto: ^3.0.8
+  # Send to Kindle (SMTP delivery of downloaded books).
+  # NOTE: mailer 6.x requires Dart <3.0.0 and cannot resolve under
+  # this project's SDK (^3.10.0); 7.x has the same API used here.
+  mailer: ^7.3.1
   # Imported directly by lib/services/libgen_service.dart and
   # lib/services/annas_archieve.dart (used to be transitive-only).
   # 曾放宽到 >=1.17.0：Flutter 3.41.x 把 meta pin 在 1.17.0，^1.18.0 会让旧本地

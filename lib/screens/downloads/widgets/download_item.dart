@@ -5,6 +5,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import '../../../models/display_book.dart';
 import '../../../providers/download_provider.dart';
 import '../../../providers/shelf_categories_provider.dart';
 import '../../../screens/favorites/category_actions.dart';
+import '../../../services/kindle_sender.dart';
 import '../../../services/media_store.dart';
 import '../../../theme/app_colors.dart';
 import '../../../utils/app_snack.dart';
@@ -255,6 +257,10 @@ class DownloadItem extends ConsumerWidget {
                         child: Text(l.fileDetails),
                       ),
                       PopupMenuItem(value: 'share', child: Text(l.share)),
+                      PopupMenuItem(
+                        value: 'kindle',
+                        child: Text(l.kindleTitle),
+                      ),
                       const PopupMenuDivider(),
                     ],
                     PopupMenuItem(
@@ -486,6 +492,39 @@ class DownloadItem extends ConsumerWidget {
         } catch (error) {
           if (context.mounted) {
             showAppSnack(context, l.shareFailed);
+          }
+        }
+        return;
+      case 'kindle':
+        if (!await _fileExists(context, ref, task)) return;
+        final config = await KindleSender.load();
+        if (!config.isComplete) {
+          if (context.mounted) {
+            showAppSnack(context, l.kindleNotConfigured);
+          }
+          return;
+        }
+        final original = task.filePath;
+        if (original == null) return;
+        // content:// downloads are materialized into a cache file first
+        // (same helper the share action uses); plain paths pass through.
+        final sendPath = await MediaStoreFiles.shareablePath(original);
+        if (sendPath == null) {
+          if (context.mounted) {
+            showAppSnack(context, l.kindleSendFailed);
+          }
+          return;
+        }
+        if (context.mounted) showAppSnack(context, l.kindleSending);
+        try {
+          await KindleSender.sendBook(
+            File(sendPath),
+            title: task.book.title,
+          );
+          if (context.mounted) showAppSnack(context, l.kindleSent);
+        } catch (error) {
+          if (context.mounted) {
+            showAppSnack(context, '${l.kindleSendFailed}: $error');
           }
         }
         return;

@@ -16,6 +16,7 @@ import '../app_icon.dart';
 import '../reader_formats.dart';
 import '../streaming_zip.dart';
 import '../txt_to_epub.dart';
+import 'opds.dart';
 import 'web_pages.dart';
 import 'web_types.dart';
 import '../web_reader_page.dart';
@@ -121,6 +122,14 @@ class WebRoutes {
         case 'icon.png':
         case 'favicon.ico':
           return _iconRoute();
+        case 'opds':
+          return _opdsRoute(
+            snapshot,
+            segments,
+            query,
+            lowerHeaders,
+            accessToken,
+          );
         case 'download':
           return _downloadRoute(
             snapshot,
@@ -187,6 +196,12 @@ class WebRoutes {
       }
       final queryToken = query['t'];
       if (queryToken != null && _constantTimeEquals(queryToken, accessToken)) {
+        // OPDS clients (KOReader, Readest, ...) address the catalog by
+        // URL and do not reliably persist cookies, so a valid query
+        // token passes straight through on the OPDS surface instead of
+        // the 302-to-cookie dance used for the HTML pages. Still gated
+        // by private peer + IP-literal Host + the token itself.
+        if (_isOpdsPath(path)) return null;
         final rest = <String, String>{
           for (final entry in query.entries)
             if (entry.key != 't') entry.key: entry.value,
@@ -314,6 +329,40 @@ class WebRoutes {
 
   WebResponse _notFound() =>
       WebResponse.html(HttpStatus.notFound, _renderer.messagePage(_renderer.strings.notFound));
+
+  /// True for paths served to OPDS clients (see [OpdsCatalog]). A
+  /// valid query token is passed through directly on these paths so
+  /// catalog URLs stay self-contained.
+  static bool _isOpdsPath(String path) =>
+      path == '/opds' ||
+      path.startsWith('/opds/') ||
+      path.startsWith('/download/');
+
+  /// OPDS catalog routes: /opds (navigation), /opds/downloaded,
+  /// /opds/library and /opds/search?q=. See [OpdsCatalog].
+  WebResponse _opdsRoute(
+    WebSnapshot snapshot,
+    List<String> s,
+    Map<String, String> query,
+    Map<String, String> headers,
+    String? accessToken,
+  ) {
+    final host = (headers['host'] ?? '').trim();
+    if (host.isEmpty) return _notFound();
+    final catalog = OpdsCatalog(baseUrl: 'http://$host', token: accessToken);
+    final now = DateTime.now().toUtc();
+    if (s.length == 1) return catalog.navigationFeed(snapshot, now);
+    switch (s[1]) {
+      case 'downloaded':
+        return catalog.acquisitionFeed(snapshot, now, library: false);
+      case 'library':
+        return catalog.acquisitionFeed(snapshot, now, library: true);
+      case 'search':
+        return catalog.searchFeed(snapshot, query['q'] ?? '', now);
+      default:
+        return _notFound();
+    }
+  }
 
 
   /// Zip download (item 2): /zip/all packs every downloaded book.

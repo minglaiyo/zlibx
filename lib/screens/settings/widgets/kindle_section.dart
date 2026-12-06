@@ -188,8 +188,9 @@ class _KindleFormPageState extends State<_KindleFormPage> {
                 keyboardType: TextInputType.number,
                 validator: (v) {
                   final n = int.tryParse((v ?? '').trim());
-                  if (n == null || n < 1 || n > 65535)
+                  if (n == null || n < 1 || n > 65535) {
                     return t.kindleNotConfigured;
+                  }
                   return null;
                 },
               ),
@@ -232,8 +233,9 @@ class _KindleFormPageState extends State<_KindleFormPage> {
                 keyboardType: TextInputType.emailAddress,
                 validator: (v) {
                   final s = (v ?? '').trim();
-                  if (s.isEmpty || !s.contains('@'))
+                  if (s.isEmpty || !s.contains('@')) {
                     return t.kindleNotConfigured;
+                  }
                   return null;
                 },
               ),

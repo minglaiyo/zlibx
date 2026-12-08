@@ -73,7 +73,7 @@ dependencies:
   # Privacy lock (隐私锁): system BiometricPrompt — fingerprint / face,
   # falling back to the device credential. Requires MainActivity to be
   # a FlutterFragmentActivity (see MainActivity.kt).
-  local_auth: ^2.3.0
+  local_auth: ^3.0.0
   # HTML parsing for the external book sources (Anna's Archive / LibGen).
   html: ^0.15.6
   
@@ -109,7 +109,7 @@ dependencies:
   # at 1.9.1; declared directly so the analyzer's
   # depend_on_referenced_packages check passes.
   path: ^1.9.1
-  open_filex: ^4.4.0
+  open_filex: ^5.0.0
   share_plus: ^13.1.0
   url_launcher: ^6.2.5
   android_intent_plus: ^6.0.0

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
@@ -15,10 +14,11 @@ import 'package:zlibx/widgets/app_lock_overlay.dart';
 ///    : super.hitTest(…)`——自己认领命中点，压根不往下 hit-test 子树，
 ///    于是"解锁"按钮收不到任何点击，锁屏成了一块点不动的死屏。
 ///    tester.tap 默认的 warnIfMissed 检查正是这条的探针。
-/// 2. stickyAuth: true 时，弹窗期间 activity 被暂停会让 local_auth 既不
-///    回调 Dart 也不注销监听（AuthenticationHelper 的 ERROR_CANCELED 分
-///    支直接 return），那个 Future 永远挂着 → 按钮永久禁用。所以这里断
-///    言传给 local_auth 的选项，以及失败后按钮必须重新可点。
+/// 2. persistAcrossBackgrounding: true（旧名 stickyAuth）时，弹窗期间
+///    activity 被暂停会让 local_auth 既不回调 Dart 也不注销监听
+///    （AuthenticationHelper 的 ERROR_CANCELED 分支直接 return），那个
+///    Future 永远挂着 → 按钮永久禁用。所以这里断言传给 local_auth 的
+///    选项，以及失败后按钮必须重新可点。
 /// 3. 失败提示走 SnackBar，而 SnackBar 画在路由的 Scaffold 里，被门这块
 ///    不透明 ColoredBox 完全盖住 → 用户看不到任何反馈。现在提示必须出现
 ///    在门的内部。
@@ -40,16 +40,20 @@ class FakeLocalAuthentication extends LocalAuthentication {
   /// true / false = 验证结果；其它值 = 抛出的异常。
   final Object outcome;
   int calls = 0;
-  AuthenticationOptions? lastOptions;
+  bool? lastBiometricOnly;
+  bool? lastPersistAcrossBackgrounding;
 
   @override
   Future<bool> authenticate({
     required String localizedReason,
     Iterable<Object> authMessages = const <Object>[],
-    AuthenticationOptions options = const AuthenticationOptions(),
+    bool biometricOnly = false,
+    bool sensitiveTransaction = true,
+    bool persistAcrossBackgrounding = false,
   }) async {
     calls += 1;
-    lastOptions = options;
+    lastBiometricOnly = biometricOnly;
+    lastPersistAcrossBackgrounding = persistAcrossBackgrounding;
     final Object result = outcome;
     if (result is bool) return result;
     throw result;
@@ -180,7 +184,9 @@ void main() {
 
     testWidgets('设备凭据已消失：门里给出关闭隐私锁的出路', (tester) async {
       auth = FakeLocalAuthentication(
-        PlatformException(code: 'NotEnrolled'),
+        const LocalAuthException(
+          code: LocalAuthExceptionCode.noBiometricsEnrolled,
+        ),
       );
       await pump(tester);
 
@@ -203,15 +209,13 @@ void main() {
       await tester.tap(find.text(_unlockEn));
       await tester.pumpAndSettle();
 
-      final options = auth.lastOptions!;
-      // stickyAuth=true 会让 local_auth 在"弹窗期间被切后台"的路径上
-      // 永不回调 Dart，锁门按钮永久禁用。
-      expect(options.stickyAuth, isFalse);
-      // 插件自带的"去设置"弹窗会把 app 推到后台，和锁门互相打断；
-      // 错误文案由门自己显示。
-      expect(options.useErrorDialogs, isFalse);
+      // persistAcrossBackgrounding=true（旧名 stickyAuth）会让 local_auth
+      // 在"弹窗期间被切后台"的路径上永不回调 Dart，锁门按钮永久禁用。
+      expect(auth.lastPersistAcrossBackgrounding, isFalse);
       // 允许退到锁屏密码，否则只有 PIN 的机器解不开。
-      expect(options.biometricOnly, isFalse);
+      expect(auth.lastBiometricOnly, isFalse);
+      // useErrorDialogs 在 local_auth 3.x 已取消：插件不再自带"去设置"
+      // 弹窗，错误文案一律由门自己显示，无需断言。
     });
   });
 }

@@ -5,7 +5,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
-import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:meta/meta.dart';
 
@@ -174,14 +173,16 @@ class AppLockController {
 
   /// 弹系统 BiometricPrompt（指纹 / 面部 / 设备密码）。
   ///
-  /// 三个非显然的选项选择，都是为了解决"按钮按了没反应"：
-  /// - stickyAuth=false：true 时 local_auth 在"弹窗期间 activity 被
-  ///   暂停"的路径上（AuthenticationHelper.onAuthenticationError 的
+  /// 两个非显然的选项选择，都是为了解决"按钮按了没反应"：
+  /// - persistAcrossBackgrounding=false（local_auth 3.x 名，旧名
+  ///   stickyAuth）：true 时 local_auth 在"弹窗期间 activity 被暂停"
+  ///   的路径上（AuthenticationHelper.onAuthenticationError 的
   ///   ERROR_CANCELED 分支）直接 return，既不回调 Dart 也不注销监听，
   ///   Dart 侧的 Future 永远挂着——覆盖层的按钮就永久禁用了。锁门是
   ///   "一次一次问"的场景，不需要跨生命周期保持会话。
-  /// - useErrorDialogs=false：插件自带的"去设置"弹窗会把 app 推到后台，
-  ///   和锁门流程互相打断；错误文案由覆盖层自己显示更可控。
+  /// - useErrorDialogs 在 local_auth 3.x 已取消（插件不再自带"去设置"
+  ///   弹窗，错误文案一律由调用方自己显示；本 app 的覆盖层本来就自己
+  ///   显示，无需替代参数）。
   /// - 先 cancelPendingAuth()：native 侧的 authInProgress 只有靠
   ///   onAuthenticationCompleted / stopAuthentication 才会清，一旦残留，
   ///   之后每次 authenticate 都直接返回 auth_in_progress，永远弹不出
@@ -191,24 +192,30 @@ class AppLockController {
     try {
       final ok = await _auth.authenticate(
         localizedReason: localizedReason,
-        options: const AuthenticationOptions(
-          biometricOnly: false,
-          stickyAuth: false,
-          useErrorDialogs: false,
-        ),
+        biometricOnly: false,
+        persistAcrossBackgrounding: false,
       );
       return ok ? AppLockAuthResult.success : AppLockAuthResult.retry;
-    } on PlatformException catch (error) {
+    } on LocalAuthException catch (error) {
       // 用户取消 / 多次失败锁定 / 无 enrolled 凭据等都会走这里。
+      // local_auth 3.x 抛 LocalAuthException（带 LocalAuthExceptionCode），
+      // 不再是 PlatformException；旧字符串码的映射：NotAvailable →
+      // 无硬件 / 硬件暂不可用，NotEnrolled → 未录入 / 未设置凭据，
+      // LockedOut → 临时锁定，PermanentlyLockedOut → 生物识别锁定。
       logIgnored('app_lock', error);
       return switch (error.code) {
-        'NotAvailable' => AppLockAuthResult.unavailable,
-        'NotEnrolled' => AppLockAuthResult.unavailable,
-        'LockedOut' => AppLockAuthResult.lockedOut,
-        'PermanentlyLockedOut' => AppLockAuthResult.lockedOut,
-        // auth_in_progress / no_activity / no_fragment_activity 和
-        // 其它未知码：不是"用户没验过"，重试可能仍然失败，但也不该
-        // 谎称凭据不存在——按可重试处理，同时留一条日志。
+        LocalAuthExceptionCode.noBiometricsEnrolled ||
+        LocalAuthExceptionCode.noCredentialsSet ||
+        LocalAuthExceptionCode.noBiometricHardware ||
+        LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable =>
+          AppLockAuthResult.unavailable,
+        LocalAuthExceptionCode.temporaryLockout ||
+        LocalAuthExceptionCode.biometricLockout =>
+          AppLockAuthResult.lockedOut,
+        // authInProgress / userCanceled / systemCanceled / timeout /
+        // uiUnavailable / userRequestedFallback / deviceError /
+        // unknownError 和其它未知码：不是"用户没验过"，重试可能仍然失败，
+        // 但也不该谎称凭据不存在——按可重试处理，同时留一条日志。
         _ => AppLockAuthResult.retry,
       };
     } on Object catch (error) {

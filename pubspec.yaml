@@ -51,7 +51,7 @@ dependencies:
   # 曾 pin 在 <1.9.0：v1.9.0 的 android/build.gradle.kts 用 `kotlin { compilerOptions {} }`
   # DSL，在本地旧 Flutter 3.41.x 的 Gradle/Kotlin 配置下编译失败；CI 的 Flutter 3.44
   # 下可编译。工具链已对齐到 3.44.0，上限解除。
-  dynamic_color: ^2.1.0
+  dynamic_color: ^1.7.0
   
   # State Management
   flutter_riverpod: ^2.5.1

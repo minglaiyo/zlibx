@@ -905,5 +905,10 @@
   "kindleSending": "正在发送…",
   "retryAllFailed": "重试全部失败项",
   "retryStarted": "正在重试失败的下载",
-  "noFailedDownloads": "没有失败的下载"
+  "noFailedDownloads": "没有失败的下载",
+  "downloadNotificationIdle": "下载中…",
+  "downloadNotificationProgress": "下载中 {percent}%",
+  "@downloadNotificationProgress": {"placeholders": {"percent": {"type": "int"}}},
+  "downloadNotificationProgressMulti": "{count} 个任务 · 下载中 {percent}%",
+  "@downloadNotificationProgressMulti": {"placeholders": {"count": {"type": "int"}, "percent": {"type": "int"}}}
 }

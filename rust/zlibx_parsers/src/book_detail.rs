@@ -75,9 +75,7 @@ pub(crate) fn parse_book_detail_properties(html: &str) -> BookDetailMetadata {
             .find(|r| label_of(r).as_deref() == Some(label))
             .copied()
     };
-    let by_label = |label: &str| -> Option<String> {
-        row_with_label(label).and_then(row_value)
-    };
+    let by_label = |label: &str| -> Option<String> { row_with_label(label).and_then(row_value) };
 
     // IPFS values come from `span[data-copy]` attributes, not row text.
     let ipfs_copies = || -> Vec<String> {
@@ -105,31 +103,27 @@ pub(crate) fn parse_book_detail_properties(html: &str) -> BookDetailMetadata {
     // unrated) span parses to None.
     // Review C1 (2026-11-20): the two rating selectors are
     // constants; parse each once per process, not once per page.
-    static RATING_INTEREST_SEL: std::sync::OnceLock<Selector> =
-        std::sync::OnceLock::new();
-    static RATING_QUALITY_SEL: std::sync::OnceLock<Selector> =
-        std::sync::OnceLock::new();
+    static RATING_INTEREST_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
+    static RATING_QUALITY_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
     let rating_score =
-        |sel: &'static std::sync::OnceLock<Selector>,
-         selector: &'static str|
-         -> Option<String> {
+        |sel: &'static std::sync::OnceLock<Selector>, selector: &'static str| -> Option<String> {
             let parsed = sel.get_or_init(|| Selector::parse(selector).unwrap());
             let span = doc.select(parsed).next()?;
-        if span
-            .attr("class")
-            .unwrap_or("")
-            .split_whitespace()
-            .any(|c| c == "none")
-        {
-            return None;
-        }
-        let text = span.text().collect::<String>().trim().to_string();
-        if text.is_empty() {
-            None
-        } else {
-            Some(text)
-        }
-    };
+            if span
+                .attr("class")
+                .unwrap_or("")
+                .split_whitespace()
+                .any(|c| c == "none")
+            {
+                return None;
+            }
+            let text = span.text().collect::<String>().trim().to_string();
+            if text.is_empty() {
+                None
+            } else {
+                Some(text)
+            }
+        };
 
     let copies = ipfs_copies();
     BookDetailMetadata {
@@ -140,14 +134,8 @@ pub(crate) fn parse_book_detail_properties(html: &str) -> BookDetailMetadata {
         isbn13: by_class("isbn_13").or_else(|| by_label("isbn 13")),
         ipfs_cid: copies.first().cloned(),
         ipfs_cid_blake2b: copies.get(1).cloned(),
-        rating_interest: rating_score(
-            &RATING_INTEREST_SEL,
-            ".book-rating-interest-score",
-        ),
-        rating_quality: rating_score(
-            &RATING_QUALITY_SEL,
-            ".book-rating-quality-score",
-        ),
+        rating_interest: rating_score(&RATING_INTEREST_SEL, ".book-rating-interest-score"),
+        rating_quality: rating_score(&RATING_QUALITY_SEL, ".book-rating-quality-score"),
     }
 }
 
@@ -262,8 +250,9 @@ mod tests {
 
     #[test]
     fn page_without_rating_block_parses_to_none() {
-        let meta =
-            parse_book_detail_properties("<html><body><div class=\"bookDetailsBox\"></div></body></html>");
+        let meta = parse_book_detail_properties(
+            "<html><body><div class=\"bookDetailsBox\"></div></body></html>",
+        );
         assert_eq!(meta.rating_interest, None);
         assert_eq!(meta.rating_quality, None);
     }

@@ -33,7 +33,8 @@ pub(crate) fn parse_download_stats_page(html: &str) -> Vec<Book> {
     static TIME_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let time_re = TIME_RE.get_or_init(|| regex::Regex::new(r"^\d{1,2}:\d{2}$").unwrap());
     static DATE_PARTS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let date_parts = DATE_PARTS.get_or_init(|| regex::Regex::new(r"(\d{1,2})\.(\d{1,2})\.(\d{4})").unwrap());
+    let date_parts =
+        DATE_PARTS.get_or_init(|| regex::Regex::new(r"(\d{1,2})\.(\d{1,2})\.(\d{4})").unwrap());
     static TIME_PARTS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let time_parts = TIME_PARTS.get_or_init(|| regex::Regex::new(r"(\d{1,2}):(\d{2})").unwrap());
 
@@ -201,11 +202,17 @@ mod tests {
         assert_eq!(books[0].title, "男人就愛吃這套！讓他銷魂飛天的52招口愛技巧");
         assert_eq!(books[0].hash.as_deref(), Some("eOWaxzXxjb"));
         // ISO string of DateTime(2026, 11, 11, 21, 2).
-        assert_eq!(books[0].downloaded_at.as_deref(), Some("2026-11-11T21:02:00"));
+        assert_eq!(
+            books[0].downloaded_at.as_deref(),
+            Some("2026-11-11T21:02:00")
+        );
 
         assert_eq!(books[1].id, 30325900);
         assert_eq!(books[1].hash.as_deref(), Some("0OZdLaWajd"));
-        assert_eq!(books[1].downloaded_at.as_deref(), Some("2026-11-10T16:45:00"));
+        assert_eq!(
+            books[1].downloaded_at.as_deref(),
+            Some("2026-11-10T16:45:00")
+        );
 
         assert_eq!(books[2].id, 43);
         assert_eq!(books[2].title, "缺时间戳的行");

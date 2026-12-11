@@ -13,6 +13,8 @@
 // the exact same callback the real app uses.
 import 'dart:ui';
 
+import 'generated/app_localizations.dart';
+
 /// A [LocaleListResolutionCallback] that maps zh-TW / zh-HK / zh-MO to
 /// `zh_Hant`. Any other locale falls through (returns null) so
 /// MaterialApp applies its default resolution.
@@ -29,4 +31,46 @@ Locale? resolveAppLocale(
     }
   }
   return null;
+}
+
+/// Resolves [AppLocalizations] outside a BuildContext — foreground
+/// notification text and launcher-shortcut titles have no context to
+/// read. [preferred] is the user's in-app locale choice (null =
+/// follow the system); the system locale list is tried next, mapped
+/// through the same zh_TW / zh_HK / zh_MO → zh_Hant rule MaterialApp
+/// uses. Unsupported languages fall back to English, matching
+/// MaterialApp's default resolution (review 2026-12-11).
+AppLocalizations lookupAppLocalizationsFor(Locale? preferred) {
+  final candidates = <Locale>[
+    if (preferred != null) preferred,
+    ...PlatformDispatcher.instance.locales,
+  ];
+  for (final candidate in candidates) {
+    final resolved = _supportedLocale(candidate);
+    if (resolved != null) return lookupAppLocalizations(resolved);
+  }
+  return lookupAppLocalizations(const Locale('en'));
+}
+
+/// The shipped locale matching [locale], or null when its language
+/// is not shipped. Traditional-Chinese signals (Hant script, or a
+/// TW / HK / MO country) resolve to the zh_Hant table.
+Locale? _supportedLocale(Locale locale) {
+  switch (locale.languageCode) {
+    case 'en':
+    case 'ja':
+    case 'ko':
+      return Locale(locale.languageCode);
+    case 'zh':
+      final country = locale.countryCode;
+      if (locale.scriptCode == 'Hant' ||
+          country == 'TW' ||
+          country == 'HK' ||
+          country == 'MO') {
+        return Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+      }
+      return const Locale('zh');
+    default:
+      return null;
+  }
 }

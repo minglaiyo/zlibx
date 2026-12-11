@@ -23,7 +23,6 @@ use crate::models::{ArchiveBook, ArchiveBookDetails};
 // Models (FRB entry points live in lib.rs)
 // ──────────────────────────────────────────────────────────────────
 
-
 // ──────────────────────────────────────────────────────────────────
 // Pure helpers
 // ──────────────────────────────────────────────────────────────────
@@ -52,11 +51,10 @@ pub(crate) fn clean_text(text: &str) -> String {
 /// defaulting to `epub`. Mirrors `formatFromInfo`.
 pub(crate) fn format_from_info(info: Option<&str>) -> String {
     const KNOWN: [&str; 14] = [
-        "pdf", "epub", "mobi", "azw3", "fb2", "djvu", "cbz", "cbr", "txt",
-        "rtf", "doc", "docx", "lit", "chm",
+        "pdf", "epub", "mobi", "azw3", "fb2", "djvu", "cbz", "cbr", "txt", "rtf", "doc", "docx",
+        "lit", "chm",
     ];
-    static MATCHERS: std::sync::OnceLock<Vec<(String, regex::Regex)>> =
-        std::sync::OnceLock::new();
+    static MATCHERS: std::sync::OnceLock<Vec<(String, regex::Regex)>> = std::sync::OnceLock::new();
     let matchers = MATCHERS.get_or_init(|| {
         KNOWN
             .iter()
@@ -214,11 +212,12 @@ pub(crate) fn is_challenge_response(
 /// True when [html] is an Anna's Archive page. Mirrors `isArchivePage`.
 pub(crate) fn is_archive_page(html: &str) -> bool {
     static TITLE_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let title_re = TITLE_RE
-        .get_or_init(|| regex::RegexBuilder::new(r"<title[^>]*>([^<]*)</title>")
+    let title_re = TITLE_RE.get_or_init(|| {
+        regex::RegexBuilder::new(r"<title[^>]*>([^<]*)</title>")
             .case_insensitive(true)
             .build()
-            .unwrap());
+            .unwrap()
+    });
     let title = title_re
         .captures(html)
         .and_then(|m| m.get(1))
@@ -253,8 +252,7 @@ pub(crate) fn parse_search_results(
     let container_sel = sel!("div.flex.pt-3.pb-3.border-b");
     let md5_link_sel = sel!(r#"a[href*="/md5/"]"#);
 
-    let mut containers: Vec<ElementRef> =
-        document.select(&container_sel).collect();
+    let mut containers: Vec<ElementRef> = document.select(&container_sel).collect();
 
     if containers.is_empty() {
         let md5_links: Vec<ElementRef> = document.select(&md5_link_sel).collect();
@@ -321,31 +319,37 @@ pub(crate) fn parse_search_results(
                 .map(|h| h.starts_with("/search?q="))
                 .unwrap_or(false)
         });
-        let publisher_element = author_element
-            .and_then(|a| sibling_after(*a))
-            .filter(|e| {
-                e.attr("href")
-                    .map(|h| h.starts_with("/search?q="))
-                    .unwrap_or(false)
-            });
+        let publisher_element = author_element.and_then(|a| sibling_after(*a)).filter(|e| {
+            e.attr("href")
+                .map(|h| h.starts_with("/search?q="))
+                .unwrap_or(false)
+        });
 
         let author_clean = author_element.map(|e| {
             let raw = e.text().collect::<String>().trim().to_string();
             if raw.contains("icon-") {
                 // Skip the first whitespace-separated token (the icon).
                 let parts: Vec<&str> = raw.split(' ').collect();
-                clean_text(parts.iter().skip(1).copied().collect::<Vec<_>>().join(" ").trim())
+                clean_text(
+                    parts
+                        .iter()
+                        .skip(1)
+                        .copied()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .trim(),
+                )
             } else {
                 clean_text(&raw)
             }
         });
-        let publisher_clean = publisher_element
-            .map(|e| clean_text(&e.text().collect::<String>().trim()));
+        let publisher_clean =
+            publisher_element.map(|e| clean_text(&e.text().collect::<String>().trim()));
 
         let info = visible_text(container.select(&info_sel).next().as_ref());
 
-        let matches_type = file_type.is_empty()
-            || info.to_lowercase().contains(&file_type.to_lowercase());
+        let matches_type =
+            file_type.is_empty() || info.to_lowercase().contains(&file_type.to_lowercase());
         if !matches_type {
             continue;
         }
@@ -378,9 +382,7 @@ pub(crate) fn parse_book_details(
 ) -> Option<ArchiveBookDetails> {
     let document = scraper::Html::parse_document(html);
     let main = document.select(&sel!("div.main-inner")).next()?;
-    let title_element = main
-        .select(&sel!("div.font-semibold.text-2xl"))
-        .next()?;
+    let title_element = main.select(&sel!("div.font-semibold.text-2xl")).next()?;
 
     let slow_links: Vec<ElementRef> = main
         .select(&sel!(r#"ul.list-inside a[href*="/slow_download/"]"#))
@@ -394,24 +396,18 @@ pub(crate) fn parse_book_details(
     let author_element = main
         .select(&sel!(r#"a[href^="/search?q="].text-base"#))
         .next();
-    let publisher_element = author_element
-        .and_then(|a| sibling_after(*a))
-        .filter(|e| {
-            e.attr("href")
-                .map(|h| h.starts_with("/search?q="))
-                .unwrap_or(false)
-        });
+    let publisher_element = author_element.and_then(|a| sibling_after(*a)).filter(|e| {
+        e.attr("href")
+            .map(|h| h.starts_with("/search?q="))
+            .unwrap_or(false)
+    });
 
-    let thumbnail_element = main
-        .select(&sel!(r#"div[id^="list_cover_"] img"#))
-        .next();
+    let thumbnail_element = main.select(&sel!(r#"div[id^="list_cover_"] img"#)).next();
 
     let description_label = main
-        .select(
-            &sel!(
-                "div.js-md5-top-box-description div.text-xs.text-gray-500.uppercase"
-            ),
-        )
+        .select(&sel!(
+            "div.js-md5-top-box-description div.text-xs.text-gray-500.uppercase"
+        ))
         .next();
     let description_element = if description_label
         .map(|l| l.text().collect::<String>().trim().to_lowercase())
@@ -484,8 +480,18 @@ fn encode_query_component(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for byte in s.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.'
-            | b'!' | b'~' | b'*' | b'\'' | b'(' | b')' => {
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'!'
+            | b'~'
+            | b'*'
+            | b'\''
+            | b'('
+            | b')' => {
                 out.push(byte as char);
             }
             b' ' => out.push('+'),
@@ -529,11 +535,7 @@ pub(crate) fn build_search_url(
             encode_query_component(publisher_t)
         ));
     }
-    let encoded_query = format!(
-        "{}{}",
-        field_terms,
-        encode_query_component(query.trim())
-    );
+    let encoded_query = format!("{}{}", field_terms, encode_query_component(query.trim()));
 
     let has_year_range = year_from.map(|s| !s.is_empty()).unwrap_or(false)
         || year_to.map(|s| !s.is_empty()).unwrap_or(false);
@@ -546,7 +548,11 @@ pub(crate) fn build_search_url(
             || has_year_range,
     );
 
-    let page_param = if page > 1 { format!("&page={}", page) } else { String::new() };
+    let page_param = if page > 1 {
+        format!("&page={}", page)
+    } else {
+        String::new()
+    };
     if !filters {
         return format!("{}/search?q={}{}", base_url, encoded_query, page_param);
     }
@@ -665,8 +671,14 @@ mod tests {
         assert_eq!(first.author.as_deref(), Some("刘慈欣"));
         assert_eq!(first.publisher.as_deref(), Some("重庆出版社"));
         assert_eq!(first.md5, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-        assert_eq!(first.link, format!("{BASE}/md5/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
-        assert_eq!(first.thumbnail.as_deref(), Some("https://covers.example.com/1.jpg"));
+        assert_eq!(
+            first.link,
+            format!("{BASE}/md5/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        );
+        assert_eq!(
+            first.thumbnail.as_deref(),
+            Some("https://covers.example.com/1.jpg")
+        );
         assert_eq!(first.info.as_deref(), Some("Chinese [zh] · EPUB · 3.12 MB"));
         assert_eq!(format_from_info(first.info.as_deref()), "epub");
 
@@ -711,7 +723,10 @@ mod tests {
         assert_eq!(d.author.as_deref(), Some("刘慈欣"));
         assert_eq!(d.publisher.as_deref(), Some("重庆出版社"));
         assert_eq!(d.md5, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-        assert_eq!(d.thumbnail.as_deref(), Some("https://covers.example.com/1.jpg"));
+        assert_eq!(
+            d.thumbnail.as_deref(),
+            Some("https://covers.example.com/1.jpg")
+        );
         assert_eq!(d.description.as_deref(), Some("一本关于三体的书。"));
         assert_eq!(
             d.slow_download_url.as_deref(),
@@ -757,7 +772,11 @@ mod tests {
             "checking your browser before accessing the site",
             None
         ));
-        assert!(is_challenge_response(200, "<title>Just a moment...</title>", None));
+        assert!(is_challenge_response(
+            200,
+            "<title>Just a moment...</title>",
+            None
+        ));
         assert!(is_challenge_response(200, "plain page", Some("challenge")));
         assert!(!is_challenge_response(
             200,
@@ -785,7 +804,21 @@ mod tests {
     #[test]
     fn build_search_url_plain_omits_page_1() {
         assert_eq!(
-            build_search_url(BASE, "harry potter", "", "", "", "", "", None, None, "", "", None, 1),
+            build_search_url(
+                BASE,
+                "harry potter",
+                "",
+                "",
+                "",
+                "",
+                "",
+                None,
+                None,
+                "",
+                "",
+                None,
+                1
+            ),
             format!("{BASE}/search?q=harry+potter")
         );
     }
@@ -793,8 +826,19 @@ mod tests {
     #[test]
     fn build_search_url_filters_and_page_2() {
         let url = build_search_url(
-            BASE, "x", "book_nonfiction", "newest", "", "", "", None, None,
-            "", "", None, 2,
+            BASE,
+            "x",
+            "book_nonfiction",
+            "newest",
+            "",
+            "",
+            "",
+            None,
+            None,
+            "",
+            "",
+            None,
+            2,
         );
         assert!(url.contains("sort=newest"));
         assert!(url.contains("content=book_nonfiction"));

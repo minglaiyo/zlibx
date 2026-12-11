@@ -25,9 +25,7 @@ pub(crate) fn parse_results(html: &str, base_url: &str) -> Vec<LibgenBookData> {
     let li_sel = sel!("#tablelibgen tr");
     let td_sel = sel!("td");
     let li_rows: Vec<ElementRef> = document.select(&li_sel).collect();
-    let li_layout = li_rows.iter().any(|row| {
-        row.select(&td_sel).count() >= 9
-    });
+    let li_layout = li_rows.iter().any(|row| row.select(&td_sel).count() >= 9);
     if li_layout {
         return li_rows
             .iter()
@@ -104,11 +102,19 @@ fn li_row_to_book(row: &ElementRef, base_url: &str) -> Option<LibgenBookData> {
         Some(cell(4)), // language
         {
             let ext = cell(7);
-            if ext.is_empty() { None } else { Some(ext.to_uppercase()) }
+            if ext.is_empty() {
+                None
+            } else {
+                Some(ext.to_uppercase())
+            }
         },
         {
             let size = cell(6);
-            if size.is_empty() { None } else { Some(ws.replace_all(&size, " ").to_string()) }
+            if size.is_empty() {
+                None
+            } else {
+                Some(ws.replace_all(&size, " ").to_string())
+            }
         },
         Some(cell(3)), // year
     ]
@@ -137,11 +143,19 @@ fn li_row_to_book(row: &ElementRef, base_url: &str) -> Option<LibgenBookData> {
 
     let author = {
         let a = cell(1);
-        if a.is_empty() { "Unknown".to_string() } else { a }
+        if a.is_empty() {
+            "Unknown".to_string()
+        } else {
+            a
+        }
     };
     let publisher = {
         let p = cell(2);
-        if p.is_empty() { None } else { Some(p) }
+        if p.is_empty() {
+            None
+        } else {
+            Some(p)
+        }
     };
     let md5 = md5.unwrap_or_else(|| title.clone());
     Some(LibgenBookData {
@@ -166,7 +180,9 @@ fn legacy_row_to_book(row: &ElementRef, base_url: &str) -> Option<LibgenBookData
 
     let title_cell = cells[2];
     let title_link = title_cell.select(&sel!("a")).next();
-    let href = title_link.and_then(|a| a.attr("href")).map(|h| h.to_string())?;
+    let href = title_link
+        .and_then(|a| a.attr("href"))
+        .map(|h| h.to_string())?;
     let title = title_link
         .map(|a| a.text().collect::<String>())
         .unwrap_or_else(|| title_cell.text().collect::<String>())
@@ -181,7 +197,11 @@ fn legacy_row_to_book(row: &ElementRef, base_url: &str) -> Option<LibgenBookData
         Some(cell(6)), // language
         {
             let ext = cell(8);
-            if ext.is_empty() { None } else { Some(ext.to_uppercase()) }
+            if ext.is_empty() {
+                None
+            } else {
+                Some(ext.to_uppercase())
+            }
         },
         Some(cell(7)), // size
         Some(cell(4)), // year
@@ -200,14 +220,21 @@ fn legacy_row_to_book(row: &ElementRef, base_url: &str) -> Option<LibgenBookData
 
     let author = {
         let a = cell(1);
-        if a.is_empty() { "Unknown".to_string() } else { a }
+        if a.is_empty() {
+            "Unknown".to_string()
+        } else {
+            a
+        }
     };
     let publisher = {
         let p = cell(3);
-        if p.is_empty() { None } else { Some(p) }
+        if p.is_empty() {
+            None
+        } else {
+            Some(p)
+        }
     };
-    let md5 =
-        md5_from_hrefs(std::slice::from_ref(&href)).unwrap_or_else(|| title.clone());
+    let md5 = md5_from_hrefs(std::slice::from_ref(&href)).unwrap_or_else(|| title.clone());
     Some(LibgenBookData {
         title,
         author: Some(author),
@@ -242,20 +269,16 @@ fn md5_from_hrefs(hrefs: &[String]) -> Option<String> {
 /// Mirrors `parseAdsCover` (static).
 pub(crate) fn parse_ads_cover(html: &str, base_url: &str) -> Option<String> {
     let document = scraper::Html::parse_document(html);
-    let img = document
-        .select(&sel!("table#main img"))
-        .next()?;
+    let img = document.select(&sel!("table#main img")).next()?;
     let src = img.attr("src")?;
     if src.is_empty() {
         return None;
     }
-    Some(
-        if src.starts_with("http") {
-            src.to_string()
-        } else {
-            format!("{}{}", base_url, src)
-        },
-    )
+    Some(if src.starts_with("http") {
+        src.to_string()
+    } else {
+        format!("{}{}", base_url, src)
+    })
 }
 
 /// Splits "Title: A Series: B Author(s): C" on known labels. Value of
@@ -266,8 +289,7 @@ fn labeled_fields(text: &str) -> std::collections::HashMap<String, String> {
     static WS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let ws = WS.get_or_init(|| regex::Regex::new(r"\s+").unwrap());
     // Dart's _collapseWhitespace folds AND trims.
-    let collapse_trim =
-        |s: &str| -> String { ws.replace_all(s, " ").trim().to_string() };
+    let collapse_trim = |s: &str| -> String { ws.replace_all(s, " ").trim().to_string() };
     const LABELS: [&str; 10] = [
         "Title:",
         "Series:",
@@ -347,11 +369,7 @@ fn absolute(href: &str, base_url: &str) -> String {
 /// does not recognize - never throws. Mirrors `parseAdsPage`.
 /// NOTE: Dart's version logs via `_logger` on failure; the Rust port
 /// returns None silently (the Dart call site can log around the hook).
-pub(crate) fn parse_ads_page(
-    html: &str,
-    base_url: &str,
-    url: &str,
-) -> Option<LibgenBookInfoData> {
+pub(crate) fn parse_ads_page(html: &str, base_url: &str, url: &str) -> Option<LibgenBookInfoData> {
     let document = scraper::Html::parse_document(html);
 
     let get_href = document
@@ -360,9 +378,7 @@ pub(crate) fn parse_ads_page(
         .attr("href")?
         .to_string();
 
-    let main_table = document
-        .select(&sel!("table#main"))
-        .next()?;
+    let main_table = document.select(&sel!("table#main")).next()?;
 
     // The metadata row: "Title: ... <br> Author(s): ... <br> ..." —
     // fields are split on their labels.
@@ -429,7 +445,11 @@ pub(crate) fn parse_ads_page(
         title,
         author: {
             let a = fields.get("Author(s)").cloned().unwrap_or_default();
-            if a.is_empty() { Some("Unknown".to_string()) } else { Some(a) }
+            if a.is_empty() {
+                Some("Unknown".to_string())
+            } else {
+                Some(a)
+            }
         },
         thumbnail,
         publisher: if publisher.is_empty() {
@@ -480,14 +500,23 @@ Title: 资本论（全三卷）<br>Author(s): 马克思<br>Publisher: 人民出�
             Some("https://cdn.example.com/c.jpg".to_string())
         );
         assert_eq!(
-            parse_ads_cover("<table id=\"main\"><tr><td>no image</td></tr></table>", "https://libgen.is"),
+            parse_ads_cover(
+                "<table id=\"main\"><tr><td>no image</td></tr></table>",
+                "https://libgen.is"
+            ),
             None
         );
         assert_eq!(
-            parse_ads_cover("<table id=\"main\"><tr><td><img src=\"\"></td></tr></table>", "https://libgen.is"),
+            parse_ads_cover(
+                "<table id=\"main\"><tr><td><img src=\"\"></td></tr></table>",
+                "https://libgen.is"
+            ),
             None
         );
-        assert_eq!(parse_ads_cover("<p>no table</p>", "https://libgen.is"), None);
+        assert_eq!(
+            parse_ads_cover("<p>no table</p>", "https://libgen.is"),
+            None
+        );
     }
 
     #[test]

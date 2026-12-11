@@ -617,8 +617,11 @@ mixin _DownloadEngineMixin on _DownloadPathsMixin {
       // NaN into the state and straight into the progress bar.
       if (total > 0) {
         final progress = received / total;
+        // The foreground notification is driven from _updateProgress
+        // itself, only when a tick actually publishes — calling
+        // _notifyDownloadProgress() here would recompute the aggregate
+        // summary on every network chunk (review 2026-12-11).
         _updateProgress(ctx.id, progress);
-        _notifyDownloadProgress();
       }
     }
 

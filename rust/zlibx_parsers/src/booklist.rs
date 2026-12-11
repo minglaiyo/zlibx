@@ -41,10 +41,7 @@ pub(crate) fn parse_booklists_page(html: &str, base_url: &str) -> BooklistsPage 
 /// elements inside `<div z-tab="booklists">`.
 ///
 /// Mirrors `parseUserProfileBooklists(String html, {required String baseUrl})`.
-pub(crate) fn parse_user_profile_booklists(
-    html: &str,
-    base_url: &str,
-) -> Vec<Booklist> {
+pub(crate) fn parse_user_profile_booklists(html: &str, base_url: &str) -> Vec<Booklist> {
     let doc = scraper::Html::parse_document(html);
     let tab_sel = sel!(r#"div[z-tab="booklists"]"#);
     let tab = match doc.select(&tab_sel).next() {
@@ -61,10 +58,7 @@ pub(crate) fn parse_user_profile_booklists(
 /// server-rendered `<z-bookcard>` elements (`.readlist-view`).
 ///
 /// Mirrors `parseBooklistDetailBooks(String html, {String? baseUrl})`.
-pub(crate) fn parse_booklist_detail_books(
-    html: &str,
-    base_url: Option<&str>,
-) -> Vec<Book> {
+pub(crate) fn parse_booklist_detail_books(html: &str, base_url: Option<&str>) -> Vec<Book> {
     let doc = scraper::Html::parse_document(html);
     let view_sel = sel!(".readlist-view");
     let card_sel = sel!("z-bookcard");
@@ -126,7 +120,11 @@ pub(crate) fn parse_booklist_detail_books(
             title,
             hash: hash_from_href(&href),
             href: None,
-            author: if author.is_empty() { None } else { Some(author) },
+            author: if author.is_empty() {
+                None
+            } else {
+                Some(author)
+            },
             cover,
             description: None,
             publisher: attr(&card, "publisher"),
@@ -278,10 +276,7 @@ fn booklist_from_element(el: &ElementRef, base_url: &str) -> Option<Booklist> {
         description: el.attr("description").unwrap_or("").trim().to_string(),
         author: author_name,
         author_profile: el.attr("authorprofile").unwrap_or("").trim().to_string(),
-        author_avatar: resolve_card_url(
-            el.attr("authoravatar").unwrap_or("").trim(),
-            base_url,
-        ),
+        author_avatar: resolve_card_url(el.attr("authoravatar").unwrap_or("").trim(), base_url),
         count: el.attr("quantity").unwrap_or("").trim().parse::<i64>().ok(),
         views: el.attr("views").unwrap_or("").trim().to_string(),
         comments: el.attr("comments").unwrap_or("").trim().to_string(),
@@ -303,9 +298,7 @@ fn nearest_ancestor_a_href(cover: &ElementRef) -> Option<String> {
         node = node.parent()?;
         if let Node::Element(el) = node.value() {
             if el.name.local.as_ref() == "a" {
-                return ElementRef::wrap(node).and_then(|e| {
-                    e.attr("href").map(|s| s.to_string())
-                });
+                return ElementRef::wrap(node).and_then(|e| e.attr("href").map(|s| s.to_string()));
             }
         }
     }
@@ -372,7 +365,10 @@ mod tests {
         assert_eq!(first.color, Some(4));
         assert!(first.is_private);
         assert!(first.is_favorite);
-        assert_eq!(first.url, format!("{BASE}/booklist/4088695/62a0c2/001.html"));
+        assert_eq!(
+            first.url,
+            format!("{BASE}/booklist/4088695/62a0c2/001.html")
+        );
         assert_eq!(
             first.cover_url,
             "https://cdn.example.com/covers200/collections/userbooks/1.jpg"
@@ -459,7 +455,10 @@ mod tests {
         assert_eq!(first.color, Some(0));
         assert!(!first.is_private);
         assert!(!first.is_favorite);
-        assert_eq!(first.url, format!("{BASE}/booklist/2690671/2ac488/math-list.html"));
+        assert_eq!(
+            first.url,
+            format!("{BASE}/booklist/2690671/2ac488/math-list.html")
+        );
         assert_eq!(first.cover_url, "https://cdn.example.com/1.jpg");
         assert_eq!(first.preview_books.len(), 2);
         assert_eq!(first.preview_books[0].id, 1045682);
@@ -547,8 +546,15 @@ mod tests {
         for b in &books {
             let t = format!(
                 "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
-                b.title, b.author, b.cover, b.hash, b.publisher, b.language,
-                b.extension, b.filesize_string, b.note
+                b.title,
+                b.author,
+                b.cover,
+                b.hash,
+                b.publisher,
+                b.language,
+                b.extension,
+                b.filesize_string,
+                b.note
             );
             assert!(!t.contains("FAKE.JWT.TOKEN-DO-NOT-USE"));
         }
@@ -570,7 +576,10 @@ mod tests {
 
     #[test]
     fn detail_page_without_cards_parses_empty() {
-        assert!(parse_booklist_detail_books("<html><body>not a detail page</body></html>", None).is_empty());
+        assert!(
+            parse_booklist_detail_books("<html><body>not a detail page</body></html>", None)
+                .is_empty()
+        );
         assert!(parse_booklist_detail_books("", None).is_empty());
     }
 }

@@ -18,10 +18,7 @@ use crate::models::{Book, FullTextHit, FullTextSearchPage, FullTextSnippetPart};
 /// Parse one page of full-text search results.
 ///
 /// Mirrors `parseFullTextSearchPage(String html, {String? baseUrl})`.
-pub(crate) fn parse_fulltext_search_page(
-    html: &str,
-    base_url: Option<&str>,
-) -> FullTextSearchPage {
+pub(crate) fn parse_fulltext_search_page(html: &str, base_url: Option<&str>) -> FullTextSearchPage {
     let doc = scraper::Html::parse_document(html);
 
     let box_sel = sel!("#searchResultBox");
@@ -130,7 +127,11 @@ pub(crate) fn parse_fulltext_search_page(
             title,
             hash: hash_from_href(&href),
             href: Some(href),
-            author: if author.is_empty() { None } else { Some(author) },
+            author: if author.is_empty() {
+                None
+            } else {
+                Some(author)
+            },
             cover,
             description: None,
             publisher: attr(&card, "publisher"),
@@ -234,9 +235,7 @@ fn ws_re() -> &'static regex::Regex {
 
 fn total_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| {
-        regex::Regex::new(r"全文检索(?:\s|&nbsp;|&#160;)*\((\d+)\+?\)").unwrap()
-    })
+    RE.get_or_init(|| regex::Regex::new(r"全文检索(?:\s|&nbsp;|&#160;)*\((\d+)\+?\)").unwrap())
 }
 
 pub(crate) fn pages_re() -> &'static regex::Regex {
@@ -310,8 +309,7 @@ pub(crate) fn resolve_card_url(raw: &str, base_url: &str) -> String {
 ///
 /// Mirrors `_parseSnippet`.
 fn parse_snippet(card: &ElementRef) -> Vec<FullTextSnippetPart> {
-    let sel =
-        sel!(".hulltext .ft_highlight .ft_highlight_part");
+    let sel = sel!(".hulltext .ft_highlight .ft_highlight_part");
     let part = match card.select(&sel).next() {
         Some(p) => p,
         None => return Vec::new(),
@@ -530,7 +528,11 @@ mod tests {
         let texts: Vec<&str> = snippet.iter().map(|p| p.text.as_str()).collect();
         assert_eq!(
             texts,
-            vec!["… a plain lead ", "synthetic matching phrase", " and a plain tail. …"]
+            vec![
+                "… a plain lead ",
+                "synthetic matching phrase",
+                " and a plain tail. …"
+            ]
         );
         let flags: Vec<bool> = snippet.iter().map(|p| p.highlighted).collect();
         assert_eq!(flags, vec![false, true, false]);
@@ -572,9 +574,18 @@ mod tests {
         for hit in &page.hits {
             let book = &hit.book;
             assert!(!book.title.contains("<redacted>"));
-            assert!(book.author.as_deref().map_or(true, |a| !a.contains("<redacted>")));
-            assert!(book.cover.as_deref().map_or(true, |c| !c.contains("<redacted>")));
-            assert!(book.hash.as_deref().map_or(true, |h| !h.contains("<redacted>")));
+            assert!(book
+                .author
+                .as_deref()
+                .map_or(true, |a| !a.contains("<redacted>")));
+            assert!(book
+                .cover
+                .as_deref()
+                .map_or(true, |c| !c.contains("<redacted>")));
+            assert!(book
+                .hash
+                .as_deref()
+                .map_or(true, |h| !h.contains("<redacted>")));
         }
     }
 
@@ -597,7 +608,10 @@ mod tests {
 
     #[test]
     fn extract_token_reads_hidden_field() {
-        assert_eq!(extract_fulltext_token(TOKEN_HTML), Some("abcdef12".to_string()));
+        assert_eq!(
+            extract_fulltext_token(TOKEN_HTML),
+            Some("abcdef12".to_string())
+        );
     }
 
     #[test]

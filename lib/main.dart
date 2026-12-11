@@ -57,16 +57,29 @@ class MyApp extends ConsumerStatefulWidget {
 }
 
 class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
+  /// Last in-app locale seen by build(), to re-register the launcher
+  /// shortcut titles when it changes. Sentinel distinguishes "not
+  /// seen yet" (initState already registered) from a null locale
+  /// (follow the system).
+  Locale? _shortcutLocale;
+  bool _shortcutLocaleSeen = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // App icon shortcuts (long-press the launcher icon): 扫码 / 搜索 /
-    // 书单 / 我的图书馆. Registered once; taps navigate via the root
+    // App icon shortcuts (long-press the launcher icon), titled in
+    // the current locale. Registered here; taps navigate via the root
     // navigator, cold-start taps wait for HomeScreen to drain them.
     // setup is async (initialize pulls the cold-start launch action)
-    // and must not block initState.
-    unawaited(AppShortcuts.setup(rootNavigatorKey));
+    // and must not block initState. Locale changes re-register the
+    // titles from build() below.
+    unawaited(
+      AppShortcuts.setup(
+        rootNavigatorKey,
+        lookupAppLocalizationsFor(ref.read(localeProvider)),
+      ),
+    );
     // O2: open the heavier, non-first-frame boxes (booklist_html,
     // view_history) after the first frame paints, so their value
     // preload does not delay the splash. Fire-and-forget — callers
@@ -136,6 +149,16 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final themeModeState = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+
+    // Re-title the launcher shortcuts when the in-app locale changes
+    // (refresh itself no-ops while the resolved locale is unchanged).
+    if (!_shortcutLocaleSeen || locale != _shortcutLocale) {
+      _shortcutLocaleSeen = true;
+      _shortcutLocale = locale;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(AppShortcuts.refresh(lookupAppLocalizationsFor(locale)));
+      });
+    }
 
     // Convert AppThemeMode to ThemeMode
     ThemeMode themeMode;

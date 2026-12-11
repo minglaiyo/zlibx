@@ -35,13 +35,11 @@ pub(crate) fn parse_trending(html: &str) -> Vec<TrendingBookData> {
         // ("//..."); an absolute https:// src must not be double-prefixed.
         trending.push(TrendingBookData {
             title,
-            thumbnail: Some(
-                if thumb.starts_with("http") {
-                    thumb
-                } else {
-                    format!("https:{}", thumb)
-                },
-            ),
+            thumbnail: Some(if thumb.starts_with("http") {
+                thumb
+            } else {
+                format!("https:{}", thumb)
+            }),
         });
     }
     trending

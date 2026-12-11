@@ -3,17 +3,20 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:quick_actions/quick_actions.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../routes/app_routes.dart';
 import '../screens/search/barcode_scanner_screen.dart';
 import '../screens/search/search_screen.dart';
 import '../utils/diagnostics.dart';
 
-/// App icon shortcuts (long-press the launcher icon): 扫码 / 搜索 /
-/// 书单 / 我的图书馆.
+/// App icon shortcuts (long-press the launcher icon): scan / search /
+/// booklists / my library, titled in the app's current locale
+/// (review 2026-12-11 — the titles used to be hardcoded Chinese).
 ///
 /// Android only in practice — iOS has no launcher-icon shortcuts and
-/// quick_actions is a no-op there. The four items are registered once
-/// from [_MyAppState.initState]; tapping one navigates via the root
+/// quick_actions is a no-op there. The four items are registered from
+/// [_MyAppState.initState] and re-registered by [refresh] when the
+/// in-app locale changes; tapping one navigates via the root
 /// navigator. Cold start (the app launched from a shortcut) is
 /// deferred: the splash screen replaces itself with home via
 /// pushReplacement, which would swallow a route pushed on top of
@@ -31,6 +34,10 @@ class AppShortcuts {
 
   static GlobalKey<NavigatorState>? _navigatorKey;
 
+  /// Locale the shortcut titles were last registered in; [refresh]
+  /// no-ops while it is unchanged.
+  static String? _registeredLocaleName;
+
   /// True once HomeScreen has appeared at least once (splash gone).
   static bool _homeShown = false;
 
@@ -44,7 +51,10 @@ class AppShortcuts {
   /// if any) via getLaunchAction, and that call throws when the engine
   /// has no Activity yet — fire-and-forget without a catch would drop
   /// the cold-start tap silently, so it is awaited here in try/catch.
-  static Future<void> setup(GlobalKey<NavigatorState> navigatorKey) async {
+  static Future<void> setup(
+    GlobalKey<NavigatorState> navigatorKey,
+    AppLocalizations loc,
+  ) async {
     _navigatorKey = navigatorKey;
     const quickActions = QuickActions();
     try {
@@ -55,25 +65,38 @@ class AppShortcuts {
       // registered below for warm taps. Never crash startup over it.
       logIgnored('app_shortcuts', e);
     }
-    await quickActions.setShortcutItems(const <ShortcutItem>[
+    await _registerItems(loc);
+  }
+
+  /// Re-register the shortcut titles when the in-app locale changes.
+  /// No-op while [loc] is the locale already registered.
+  static Future<void> refresh(AppLocalizations loc) async {
+    if (loc.localeName == _registeredLocaleName) return;
+    await _registerItems(loc);
+  }
+
+  static Future<void> _registerItems(AppLocalizations loc) async {
+    _registeredLocaleName = loc.localeName;
+    const quickActions = QuickActions();
+    await quickActions.setShortcutItems(<ShortcutItem>[
       ShortcutItem(
         type: _scan,
-        localizedTitle: '扫码',
+        localizedTitle: loc.scanBarcode,
         icon: 'ic_shortcut_scan',
       ),
       ShortcutItem(
         type: _search,
-        localizedTitle: '搜索',
+        localizedTitle: loc.search,
         icon: 'ic_shortcut_search',
       ),
       ShortcutItem(
         type: _booklists,
-        localizedTitle: '书单',
+        localizedTitle: loc.booklists,
         icon: 'ic_shortcut_booklists',
       ),
       ShortcutItem(
         type: _library,
-        localizedTitle: '我的图书馆',
+        localizedTitle: loc.myLibrary,
         icon: 'ic_shortcut_library',
       ),
     ]);

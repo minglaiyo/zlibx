@@ -17,10 +17,7 @@ use crate::models::{Book, CategoryBook, CategoryPage};
 /// Parse a `/category/{id}` document into its books and page count.
 ///
 /// Mirrors `parseCategoryBooksPage(String html, {String? baseUrl})`.
-pub(crate) fn parse_category_books_page(
-    html: &str,
-    base_url: Option<&str>,
-) -> CategoryPage {
+pub(crate) fn parse_category_books_page(html: &str, base_url: Option<&str>) -> CategoryPage {
     let doc = scraper::Html::parse_document(html);
     let box_sel = sel!("#searchResultBox");
     let item_sel = sel!(".book-item");
@@ -116,7 +113,11 @@ pub(crate) fn parse_category_books_page(
                 title,
                 hash: hash_from_href(&href),
                 href: None,
-                author: if author.is_empty() { None } else { Some(author) },
+                author: if author.is_empty() {
+                    None
+                } else {
+                    Some(author)
+                },
                 cover,
                 description: None,
                 publisher: attr(&card, "publisher"),
@@ -150,9 +151,7 @@ pub(crate) fn parse_category_books_page(
     // /category/\d+/([^/]+)/s/ — percent-decoded, so the path builder
     // re-encodes it exactly once.
     static SLUG_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let slug_re = SLUG_RE.get_or_init(|| {
-        regex::Regex::new(r"/category/\d+/([^/]+)/s/").unwrap()
-    });
+    let slug_re = SLUG_RE.get_or_init(|| regex::Regex::new(r"/category/\d+/([^/]+)/s/").unwrap());
     let mut search_slug: Option<String> = None;
     let form_sel = sel!("form");
     'outer: for form in doc.select(&form_sel) {
@@ -167,9 +166,7 @@ pub(crate) fn parse_category_books_page(
 
     // total_pages: None when absent (never invent a total).
     static PAGES_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let pages_re = PAGES_RE.get_or_init(|| {
-        regex::Regex::new(r"pagesTotal\s*:\s*(\d+)").unwrap()
-    });
+    let pages_re = PAGES_RE.get_or_init(|| regex::Regex::new(r"pagesTotal\s*:\s*(\d+)").unwrap());
     let total_pages = pages_re
         .captures(html)
         .and_then(|m| m.get(1))
@@ -222,7 +219,11 @@ mod tests {
         } else {
             format!("aaaa{:x}bbbb", n)
         };
-        let classes = if fit_template { " class=\"fit\"" } else { " class=\"ready\"" };
+        let classes = if fit_template {
+            " class=\"fit\""
+        } else {
+            " class=\"ready\""
+        };
         format!(
             r#"<z-bookcard id="{id}" isbn="" termshash="{termshash}" href="/book/AbCdEfGh{nn}/Synthetic-Book-{n}" download="/dl/FAKE{nnn}" deleted="{deleted}" favorite="{favorite}" publisher="Synthetic Press" language="english" year="2021" extension="epub" filesize="1.23 MB" rating="4.5" quality="3" user_token="FAKE-TOKEN-12345" contenttypeparam=""{classes}>
   <img data-src="https://example.com/covers100/fake-cover-{n}.png">
@@ -248,7 +249,9 @@ mod tests {
         if with_box {
             b.push_str("<div id=\"searchResultBox\">");
             for n in 1..=card_count {
-                b.push_str(&format!("<div class=\"book-item\"><div class=\"counter\">{n}</div>"));
+                b.push_str(&format!(
+                    "<div class=\"book-item\"><div class=\"counter\">{n}</div>"
+                ));
                 b.push_str(&card(n, "0", "0", false));
                 b.push_str("</div>");
             }

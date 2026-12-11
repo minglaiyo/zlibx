@@ -905,5 +905,10 @@
   "kindleSending": "Sending…",
   "retryAllFailed": "Retry all failed",
   "retryStarted": "Retrying failed downloads",
-  "noFailedDownloads": "No failed downloads"
+  "noFailedDownloads": "No failed downloads",
+  "downloadNotificationIdle": "ダウンロード中…",
+  "downloadNotificationProgress": "ダウンロード中 {percent}%",
+  "@downloadNotificationProgress": {"placeholders": {"percent": {"type": "int"}}},
+  "downloadNotificationProgressMulti": "{count} 件のタスク · ダウンロード中 {percent}%",
+  "@downloadNotificationProgressMulti": {"placeholders": {"count": {"type": "int"}, "percent": {"type": "int"}}}
 }

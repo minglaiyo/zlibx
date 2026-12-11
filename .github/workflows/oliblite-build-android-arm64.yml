@@ -113,6 +113,11 @@ jobs:
         with:
           toolchain: "1.100.0"
           targets: aarch64-linux-android
+          # rustfmt/clippy steps below need the components; the
+          # minimal profile does not ship them (found 2026-12-11 when
+          # the fmt step went blocking and failed on the missing
+          # component instead of checking formatting).
+          components: rustfmt, clippy
 
       - name: Cache cargo (tests)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -252,8 +252,7 @@ abstract class _DownloadNotifierBase extends Notifier<List<DownloadTask>> {
   /// A single shared percent avoids concurrent tasks overwriting each
   /// other's throttle state or making the title jump between books.
   void _notifyDownloadProgress() {
-    final loc = lookupAppLocalizationsFor(ref.read(localeProvider));
-    final summary = downloadNotificationSummary(state, loc);
+    final summary = downloadNotificationSummary(state, _notificationLoc());
     if (summary.count == 0) {
       _lastAggregateNotificationPercent = -1;
       _lastNotificationCount = 0;
@@ -266,6 +265,22 @@ abstract class _DownloadNotifierBase extends Notifier<List<DownloadTask>> {
     _lastAggregateNotificationPercent = summary.percent;
     _lastNotificationCount = summary.count;
     unawaited(DownloadForegroundService.updateProgress(summary.text));
+  }
+
+  /// Locale for the foreground notification. Reading [localeProvider]
+  /// builds the locale notifier, whose initial state is a sync Hive
+  /// read — when the settings box is not open (unit tests, early
+  /// startup) that throws, and a cosmetic notification must never
+  /// break the download operation that triggered it (removeTask
+  /// reaches here via _clearProgressThrottle). Fall back to the
+  /// system locale. HiveError is an Error, hence `on Object`.
+  AppLocalizations _notificationLoc() {
+    try {
+      return lookupAppLocalizationsFor(ref.read(localeProvider));
+    } on Object catch (error) {
+      logIgnored('download_notification_locale', error);
+      return lookupAppLocalizationsFor(null);
+    }
   }
 
   /// 按标题搜索并按 id 认领（续传回填与历史封面回填共用）：命中返回

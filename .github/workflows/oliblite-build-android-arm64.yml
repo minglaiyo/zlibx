@@ -80,8 +80,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pub-
 
+      # --enforce-lockfile (review 2026-12-11): CI must build with the
+      # committed lockfile's exact versions; a pubspec/lock mismatch
+      # fails here instead of silently resolving different versions.
       - name: Install Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Analyze
         run: flutter analyze
@@ -151,34 +154,22 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
-      # (review 2026-11-25 P1-3): formatting gate, advisory-only like
-      # clippy above — `cargo fmt --check` exits non-zero on unformatted
-      # files, but the step never fails the check; the diff goes to the
-      # Summary so it stays visible. Flip to a blocking step once the
-      # tree is formatted (run `cargo fmt` once, then drop the `exit 0`).
-      - name: Rust fmt (advisory)
+      # Formatting gate (review 2026-11-25 P1-3; flipped from advisory
+      # to blocking 2026-12-11 after a one-time `cargo fmt` over the
+      # tree): unformatted Rust fails the check. Run `cargo fmt`
+      # locally in rust/zlibx_parsers to fix.
+      - name: Rust fmt
         working-directory: rust/zlibx_parsers
-        run: |
-          set +e
-          cargo fmt --check > rustfmt.log 2>&1
-          code=$?
-          {
-            echo "## Rust fmt --check (advisory)"
-            echo ""
-            echo "exit code: \`$code\` (advisory — does not fail the check)"
-            echo ""
-            echo '```'
-            tail -40 rustfmt.log
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+        run: cargo fmt --check
 
       # Strict-lint ratchet (M8 + O12): runs the stricter profile
       # (analysis_options_strict.yaml) and FAILS the check when the
-      # finding count rises above the baseline in
-      # scripts/strict_lint_baseline.txt — the count may only go down,
-      # never up. To lower the baseline, fix findings first, then drop
-      # the baseline file to the new measured count in the same commit.
+      # finding count differs from the baseline in
+      # scripts/strict_lint_baseline.txt — above it means new findings
+      # (fix them; the baseline only moves down), below it means the
+      # baseline is stale (review 2026-12-11: fail so the slack cannot
+      # be silently re-consumed; drop the baseline file to the new
+      # measured count in the same commit).
       # Fix findings per directory, then promote rules that hit zero
       # into analysis_options.yaml so the blocking step enforces them.
       # dart analyze has no --options override, so the file is swapped
@@ -194,6 +185,10 @@ jobs:
           echo "Strict-profile findings: $count (baseline: $baseline)"
           if [ "$count" -gt "$baseline" ]; then
             echo "::error::Strict-lint findings rose to $count (baseline $baseline). Fix findings to bring the count back down — the baseline only moves down, never up."
+            exit 1
+          fi
+          if [ "$count" -lt "$baseline" ]; then
+            echo "::error::Strict-lint findings dropped to $count (baseline $baseline). Update scripts/strict_lint_baseline.txt to $count so the slack cannot be re-consumed."
             exit 1
           fi
 
@@ -274,8 +269,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pub-
 
+      # --enforce-lockfile (review 2026-12-11): CI must build with the
+      # committed lockfile's exact versions; a pubspec/lock mismatch
+      # fails here instead of silently resolving different versions.
       - name: Install Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       # ── Rust (phase 1): the Gradle cargoBuildRust task compiles
       # rust/zlibx_parsers for arm64 during the APK build, so the

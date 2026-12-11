@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../l10n/generated/app_localizations.dart';
+import '../l10n/locale_resolution.dart';
 import '../models/display_book.dart';
 import '../services/download_foreground_service.dart';
 import '../services/download_stall_guard.dart';
@@ -42,8 +44,13 @@ part 'download_paths.dart';
 part 'download_engine.dart';
 part 'download_history.dart';
 
+/// Aggregate foreground-notification text for the active downloads.
+/// [loc] is resolved by the caller (the notification has no
+/// BuildContext); the text used to be hardcoded Chinese
+/// (review 2026-12-11).
 ({int count, int percent, String text}) downloadNotificationSummary(
   Iterable<DownloadTask> tasks,
+  AppLocalizations loc,
 ) {
   final active = tasks
       .where(
@@ -52,18 +59,18 @@ part 'download_history.dart';
             task.status == DownloadStatus.pending,
       )
       .toList();
-  if (active.isEmpty) return (count: 0, percent: 0, text: '下载中…');
+  if (active.isEmpty) {
+    return (count: 0, percent: 0, text: loc.downloadNotificationIdle);
+  }
   final percent =
       (active.fold<double>(0, (sum, task) => sum + task.progress) /
               active.length *
               100)
           .round();
-  final prefix = active.length == 1 ? '' : '${active.length} 个任务 · ';
-  return (
-    count: active.length,
-    percent: percent,
-    text: '$prefix下载中 $percent%',
-  );
+  final text = active.length == 1
+      ? loc.downloadNotificationProgress(percent)
+      : loc.downloadNotificationProgressMulti(active.length, percent);
+  return (count: active.length, percent: percent, text: text);
 }
 
 /// Shared state and small helpers for the DownloadNotifier mixins below.
@@ -195,6 +202,22 @@ abstract class _DownloadNotifierBase extends Notifier<List<DownloadTask>> {
     // arriving for a moment.
     final token = _cancelTokens[id];
     if (token == null || token.isCancelled) return;
+    // Throttle decision first, before the linear scan below: it only
+    // reads the two bookkeeping maps, so a throttled tick (the common
+    // case — this runs on every network chunk) costs no state scan.
+    // The maps are only written after the status check passes, same
+    // as before (review 2026-12-11).
+    final now = DateTime.now();
+    if (progress < 1.0) {
+      final last = _lastPublishedProgress[id];
+      final lastAt = _lastPublishedAt[id];
+      if (last != null &&
+          (progress - last).abs() < 0.01 &&
+          lastAt != null &&
+          now.difference(lastAt).inMilliseconds < 200) {
+        return;
+      }
+    }
     // No firstOrNull dependency: avoid pulling in package:collection.
     DownloadTask? task;
     for (final t in state) {
@@ -209,19 +232,12 @@ abstract class _DownloadNotifierBase extends Notifier<List<DownloadTask>> {
       return;
     }
     if (progress < 1.0) {
-      final now = DateTime.now();
-      final last = _lastPublishedProgress[id];
-      final lastAt = _lastPublishedAt[id];
-      if (last != null &&
-          (progress - last).abs() < 0.01 &&
-          lastAt != null &&
-          now.difference(lastAt).inMilliseconds < 200) {
-        return;
-      }
       _lastPublishedProgress[id] = progress;
       _lastPublishedAt[id] = now;
     }
     _updateTask(id, (t) => t.copyWith(progress: progress));
+    // Aggregate notification follows the publish, not every chunk.
+    _notifyDownloadProgress();
   }
 
   /// Drops the throttle bookkeeping for [id]; called when a task leaves
@@ -236,7 +252,7 @@ abstract class _DownloadNotifierBase extends Notifier<List<DownloadTask>> {
   /// A single shared percent avoids concurrent tasks overwriting each
   /// other's throttle state or making the title jump between books.
   void _notifyDownloadProgress() {
-    final summary = downloadNotificationSummary(state);
+    final summary = downloadNotificationSummary(state, _notificationLoc());
     if (summary.count == 0) {
       _lastAggregateNotificationPercent = -1;
       _lastNotificationCount = 0;
@@ -249,6 +265,22 @@ abstract class _DownloadNotifierBase extends Notifier<List<DownloadTask>> {
     _lastAggregateNotificationPercent = summary.percent;
     _lastNotificationCount = summary.count;
     unawaited(DownloadForegroundService.updateProgress(summary.text));
+  }
+
+  /// Locale for the foreground notification. Reading [localeProvider]
+  /// builds the locale notifier, whose initial state is a sync Hive
+  /// read — when the settings box is not open (unit tests, early
+  /// startup) that throws, and a cosmetic notification must never
+  /// break the download operation that triggered it (removeTask
+  /// reaches here via _clearProgressThrottle). Fall back to the
+  /// system locale. HiveError is an Error, hence `on Object`.
+  AppLocalizations _notificationLoc() {
+    try {
+      return lookupAppLocalizationsFor(ref.read(localeProvider));
+    } on Object catch (error) {
+      logIgnored('download_notification_locale', error);
+      return lookupAppLocalizationsFor(null);
+    }
   }
 
   /// 按标题搜索并按 id 认领（续传回填与历史封面回填共用）：命中返回

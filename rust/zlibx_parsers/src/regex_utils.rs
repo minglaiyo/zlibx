@@ -52,9 +52,7 @@ pub(crate) fn is_numeric_id(s: &str) -> bool {
 
 fn hex_token_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^[0-9a-fA-F]{8}$").expect("valid hex token regex")
-    })
+    RE.get_or_init(|| Regex::new(r"^[0-9a-fA-F]{8}$").expect("valid hex token regex"))
 }
 
 /// Validate an 8-character hexadecimal session token.
@@ -70,16 +68,12 @@ pub(crate) fn is_hex_token(s: &str) -> bool {
 
 fn date_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$").expect("valid date regex")
-    })
+    RE.get_or_init(|| Regex::new(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$").expect("valid date regex"))
 }
 
 fn time_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^(\d{1,2}):(\d{2})$").expect("valid time regex")
-    })
+    RE.get_or_init(|| Regex::new(r"^(\d{1,2}):(\d{2})$").expect("valid time regex"))
 }
 
 /// Check if text matches DD.MM.YYYY date format.
@@ -135,9 +129,7 @@ pub(crate) fn strip_url_scheme(s: &str) -> String {
 ///
 /// Mirrors `d.indexOf(RegExp(r'[/?#]'))` + substring logic.
 pub(crate) fn cut_at_first_path_sep(s: &str) -> &str {
-    url_path_cut_re()
-        .find(s)
-        .map_or(s, |m| &s[..m.start()])
+    url_path_cut_re().find(s).map_or(s, |m| &s[..m.start()])
 }
 
 // ── HTML cleanup for booklist cache ──────────────────────────────────────
@@ -152,9 +144,7 @@ fn script_tag_re() -> &'static Regex {
 
 fn html_comment_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"(?s)<!--[\s\S]*?-->").expect("valid comment regex")
-    })
+    RE.get_or_init(|| Regex::new(r"(?s)<!--[\s\S]*?-->").expect("valid comment regex"))
 }
 
 fn whitespace_collapse_re() -> &'static Regex {
@@ -188,16 +178,12 @@ pub(crate) fn clean_html_for_cache(html: &str) -> String {
 
 fn range_start_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"(?i)^\s*bytes\s+(\d+)-").expect("valid range start regex")
-    })
+    RE.get_or_init(|| Regex::new(r"(?i)^\s*bytes\s+(\d+)-").expect("valid range start regex"))
 }
 
 fn range_total_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"(?i)bytes\s+\*/\s*(\d+)").expect("valid range total regex")
-    })
+    RE.get_or_init(|| Regex::new(r"(?i)bytes\s+\*/\s*(\d+)").expect("valid range total regex"))
 }
 
 /// Parse the byte-offset from a Content-Range header like `bytes 1024-2047/5000`.
@@ -220,9 +206,7 @@ pub(crate) fn parse_range_total(content_range: &str) -> Option<u64> {
 
 fn category_slug_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"/category/\d+/([^/]+)/s/").expect("valid category slug regex")
-    })
+    RE.get_or_init(|| Regex::new(r"/category/\d+/([^/]+)/s/").expect("valid category slug regex"))
 }
 
 /// Extract the category slug from a form action URL like `/category/123/fiction/s/`.
@@ -377,7 +361,10 @@ mod tests {
     #[test]
     fn test_extract_input_value() {
         let html = r#"<form><input type="hidden" name="q" value="hello world"></form>"#;
-        assert_eq!(extract_input_value(html, "q"), Some("hello world".to_string()));
+        assert_eq!(
+            extract_input_value(html, "q"),
+            Some("hello world".to_string())
+        );
         let empty = r#"<input name="q" value="">"#;
         assert_eq!(extract_input_value(empty, "q"), None);
     }

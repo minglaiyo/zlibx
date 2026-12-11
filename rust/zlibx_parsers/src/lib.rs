@@ -5,19 +5,19 @@
 //! invoked from Dart and executed on the Rust thread pool by flutter_rust_bridge,
 //! replacing the existing `Isolate.run` calls.
 
-pub mod models;
-pub mod fulltext;
+pub mod annas_archive;
 pub mod article;
 pub mod book_detail;
 pub mod booklist;
 pub mod category;
 pub mod download_stats;
-pub mod annas_archive;
+pub mod fulltext;
+pub(crate) mod hash_utils;
+pub(crate) mod json_books;
 pub mod libgen;
+pub mod models;
 pub mod open_library;
 pub(crate) mod regex_utils;
-pub(crate) mod json_books;
-pub(crate) mod hash_utils;
 
 /// Cached CSS selector. Each expansion owns a block-scoped LazyLock,
 /// so the literal is parsed exactly once per call site for the whole
@@ -60,10 +60,7 @@ pub fn parse_hello(name: String) -> String {
 /// wraps `Option<String>` parameters in `RustOpaque` without auto-unwrapping,
 /// which breaks compilation. Empty string is treated as `None`.
 #[frb]
-pub fn parse_fulltext_search_page(
-    html: String,
-    base_url: String,
-) -> models::FullTextSearchPage {
+pub fn parse_fulltext_search_page(html: String, base_url: String) -> models::FullTextSearchPage {
     let base = if base_url.is_empty() {
         None
     } else {
@@ -95,10 +92,7 @@ pub fn extract_fulltext_query(html: String) -> Option<String> {
 /// Mirrors `parseArticleSearchPage` in `article_search.dart`.
 /// `base_url` uses the empty-string convention (see parse_fulltext_search_page).
 #[frb]
-pub fn parse_article_search_page(
-    html: String,
-    base_url: String,
-) -> models::ArticleSearchPage {
+pub fn parse_article_search_page(html: String, base_url: String) -> models::ArticleSearchPage {
     let base = if base_url.is_empty() {
         None
     } else {
@@ -127,10 +121,7 @@ pub fn parse_book_detail_properties(html: String) -> models::BookDetailMetadata 
 ///
 /// Mirrors `parseBooklistsPage` (total_pages 0 when absent).
 #[frb]
-pub fn parse_booklists_page(
-    html: String,
-    base_url: String,
-) -> models::BooklistsPage {
+pub fn parse_booklists_page(html: String, base_url: String) -> models::BooklistsPage {
     booklist::parse_booklists_page(&html, &base_url)
 }
 
@@ -138,10 +129,7 @@ pub fn parse_booklists_page(
 ///
 /// Mirrors `parseUserProfileBooklists`.
 #[frb]
-pub fn parse_user_profile_booklists(
-    html: String,
-    base_url: String,
-) -> Vec<models::Booklist> {
+pub fn parse_user_profile_booklists(html: String, base_url: String) -> Vec<models::Booklist> {
     booklist::parse_user_profile_booklists(&html, &base_url)
 }
 
@@ -149,10 +137,7 @@ pub fn parse_user_profile_booklists(
 ///
 /// Mirrors `parseBooklistDetailBooks`.
 #[frb]
-pub fn parse_booklist_detail_books(
-    html: String,
-    base_url: Option<String>,
-) -> Vec<models::Book> {
+pub fn parse_booklist_detail_books(html: String, base_url: Option<String>) -> Vec<models::Book> {
     let base = base_url.as_deref().filter(|s| !s.is_empty());
     booklist::parse_booklist_detail_books(&html, base)
 }
@@ -162,10 +147,7 @@ pub fn parse_booklist_detail_books(
 /// Mirrors `parseCategoryBooksPage` (total_pages None when absent,
 /// search slug percent-decoded).
 #[frb]
-pub fn parse_category_books_page(
-    html: String,
-    base_url: Option<String>,
-) -> models::CategoryPage {
+pub fn parse_category_books_page(html: String, base_url: Option<String>) -> models::CategoryPage {
     let base = base_url.as_deref().filter(|s| !s.is_empty());
     category::parse_category_books_page(&html, base)
 }
@@ -207,10 +189,7 @@ pub fn parse_annas_book_details(
 /// Phase 4: extract the direct download link from a slow_download page.
 /// Mirrors `ArchiveParsing.extractSlowDownloadLink`.
 #[frb]
-pub fn extract_annas_slow_download_link(
-    html: String,
-    page_url: String,
-) -> Option<String> {
+pub fn extract_annas_slow_download_link(html: String, page_url: String) -> Option<String> {
     annas_archive::extract_slow_download_link(&html, &page_url)
 }
 

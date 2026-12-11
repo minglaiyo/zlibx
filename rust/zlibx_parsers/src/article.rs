@@ -21,10 +21,7 @@ use crate::models::{Article, ArticleSearchPage};
 /// Parse one page of article search results.
 ///
 /// Mirrors `parseArticleSearchPage(String html, {String? baseUrl})`.
-pub(crate) fn parse_article_search_page(
-    html: &str,
-    base_url: Option<&str>,
-) -> ArticleSearchPage {
+pub(crate) fn parse_article_search_page(html: &str, base_url: Option<&str>) -> ArticleSearchPage {
     let doc = scraper::Html::parse_document(html);
 
     let box_sel = sel!("#searchResultBox");
@@ -143,7 +140,11 @@ pub(crate) fn parse_article_search_page(
             href,
             url,
             hash: hash_from_href(&href_raw),
-            author: if author.is_empty() { None } else { Some(author) },
+            author: if author.is_empty() {
+                None
+            } else {
+                Some(author)
+            },
             cover,
             publisher: attr(&card, "publisher"),
             year: card.attr("year").unwrap_or("").trim().parse::<i64>().ok(),
@@ -197,8 +198,7 @@ pub(crate) fn extract_article_search_query(html: &str) -> Option<String> {
 fn parse_article_total(html: &str) -> Option<i64> {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| {
-        regex::Regex::new(r"(?:文章|Articles)(?:\s|&nbsp;|&#160;)*\((\d+)\+?\)")
-            .unwrap()
+        regex::Regex::new(r"(?:文章|Articles)(?:\s|&nbsp;|&#160;)*\((\d+)\+?\)").unwrap()
     });
     re.captures(html)
         .and_then(|m| m.get(1))
@@ -305,7 +305,10 @@ mod tests {
             first.title,
             "Synthetic Article One: Third Party Wealth Management"
         );
-        assert_eq!(first.author.as_deref(), Some("Synthetic Securities Co., Ltd."));
+        assert_eq!(
+            first.author.as_deref(),
+            Some("Synthetic Securities Co., Ltd.")
+        );
         assert_eq!(first.hash.as_deref(), Some("AbCdEfGh12"));
         assert_eq!(
             first.href.as_deref(),
@@ -334,8 +337,7 @@ mod tests {
 
     #[test]
     fn resolves_href_cover_and_download_against_base() {
-        let page =
-            parse_article_search_page(RESULTS_HTML, Some("https://zh.z-library.sk"));
+        let page = parse_article_search_page(RESULTS_HTML, Some("https://zh.z-library.sk"));
         let first = &page.articles[0];
         assert_eq!(
             first.url.as_deref(),

@@ -912,5 +912,10 @@
   "kindleSending": "Sending…",
   "retryAllFailed": "Retry all failed",
   "retryStarted": "Retrying failed downloads",
-  "noFailedDownloads": "No failed downloads"
+  "noFailedDownloads": "No failed downloads",
+  "downloadNotificationIdle": "Downloading…",
+  "downloadNotificationProgress": "Downloading {percent}%",
+  "@downloadNotificationProgress": {"placeholders": {"percent": {"type": "int"}}},
+  "downloadNotificationProgressMulti": "{count} tasks · Downloading {percent}%",
+  "@downloadNotificationProgressMulti": {"placeholders": {"count": {"type": "int"}, "percent": {"type": "int"}}}
 }

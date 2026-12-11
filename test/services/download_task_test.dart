@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
+import 'package:zlibx/l10n/generated/app_localizations_zh.dart';
+
 import 'package:zlibx/models/display_book.dart';
 import 'package:zlibx/providers/download_provider.dart';
 import 'package:zlibx/services/storage_service.dart';
@@ -173,7 +175,7 @@ void main() {
           status: DownloadStatus.downloading,
           progress: 0.42,
         ),
-      ]);
+      ], AppLocalizationsZh());
       expect(summary.count, 1);
       expect(summary.percent, 42);
       expect(summary.text, '下载中 42%');
@@ -199,7 +201,7 @@ void main() {
           status: DownloadStatus.completed,
           progress: 1,
         ),
-      ]);
+      ], AppLocalizationsZh());
       expect(summary.count, 2);
       expect(summary.percent, 40);
       expect(summary.text, '2 个任务 · 下载中 40%');
@@ -213,7 +215,7 @@ void main() {
           status: DownloadStatus.paused,
           progress: 0.5,
         ),
-      ]);
+      ], AppLocalizationsZh());
       expect(summary.count, 0);
       expect(summary.text, '下载中…');
     });

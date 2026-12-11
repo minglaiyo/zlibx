@@ -42,6 +42,10 @@ analyzer:
     - lib/frb_generated.web.dart
     - lib/lib.dart
     - lib/models.dart
+    # gen-l10n output is regenerated in CI from the ARBs and never
+    # hand-edited; findings there are unfixable by definition and
+    # would only distort the ratchet count (review 2026-12-11).
+    - lib/l10n/generated/**
   language:
     strict-casts: true
     strict-raw-types: true

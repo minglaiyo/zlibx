@@ -68,6 +68,8 @@ SearchFilterOptions mergeSearchFilterOptions({
       zh: name,
       zhHant: name,
       en: name,
+      ja: name,
+      ko: name,
     );
     languageApiValues[code] = code;
   }

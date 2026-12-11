@@ -158,15 +158,16 @@ pub(crate) fn book_from_json(json: &Value) -> Book {
         .and_then(non_empty_string)
         .or_else(|| href_raw.as_deref().and_then(hash_from_href));
 
-    let interest_score =
-        first_present(json, &["interestScore", "interest_score", "qualityScore"])
-            .and_then(as_string);
+    let interest_score = first_present(json, &["interestScore", "interest_score", "qualityScore"])
+        .and_then(as_string);
     let read_online_url =
         first_present(json, &["readOnlineUrl", "read_online_url"]).and_then(as_string);
 
     Book {
         id: first_present(json, &["id"]).and_then(as_int).unwrap_or(0),
-        title: first_present(json, &["title"]).and_then(as_string).unwrap_or_default(),
+        title: first_present(json, &["title"])
+            .and_then(as_string)
+            .unwrap_or_default(),
         hash,
         href: href_raw.clone().filter(|s| !s.is_empty()),
         author: first_present(json, &["author"]).and_then(join_author),
@@ -187,11 +188,8 @@ pub(crate) fn book_from_json(json: &Value) -> Book {
         isbn10: first_present(json, &["isbn10", "isbn_10"]).and_then(non_empty_string),
         isbn13: first_present(json, &["isbn13", "isbn_13"]).and_then(non_empty_string),
         ipfs_cid: first_present(json, &["ipfsCid", "ipfs_cid"]).and_then(non_empty_string),
-        ipfs_cid_blake2b: first_present(
-            json,
-            &["ipfsCidBlake2b", "ipfs_cid_blake2b"],
-        )
-        .and_then(non_empty_string),
+        ipfs_cid_blake2b: first_present(json, &["ipfsCidBlake2b", "ipfs_cid_blake2b"])
+            .and_then(non_empty_string),
         // The eapi book object carries no rating fields (they live in the
         // detail HTML); map them defensively if a future endpoint adds them.
         rating_interest: first_present(json, &["ratingInterest", "rating_interest"])
@@ -226,7 +224,11 @@ fn downloaded_at_iso(v: &Value) -> Option<String> {
             if raw <= 0 || raw >= 100_000_000_000_000 {
                 return None;
             }
-            let ms = if raw >= 100_000_000_000 { raw } else { raw * 1000 };
+            let ms = if raw >= 100_000_000_000 {
+                raw
+            } else {
+                raw * 1000
+            };
             // Convert epoch millis to a UTC ISO string (no chrono dep):
             // the download-history screen only needs wall-clock fidelity,
             // and the site renders local time already baked into strings.
@@ -272,7 +274,11 @@ pub(crate) fn parse_books_json(json_str: &str) -> Vec<Book> {
         return Vec::new();
     };
     match books_array(&value) {
-        Some(arr) => arr.iter().filter(|v| v.is_object()).map(book_from_json).collect(),
+        Some(arr) => arr
+            .iter()
+            .filter(|v| v.is_object())
+            .map(book_from_json)
+            .collect(),
         None => Vec::new(),
     }
 }
@@ -327,7 +333,11 @@ mod tests {
         for (bytes, want) in cases {
             let json = format!(r#"{{"books":[{{"id":1,"filesize":{bytes}}}]}}"#);
             let books = parse_books_json(&json);
-            assert_eq!(books[0].filesize_string.as_deref(), Some(want), "bytes={bytes}");
+            assert_eq!(
+                books[0].filesize_string.as_deref(),
+                Some(want),
+                "bytes={bytes}"
+            );
         }
     }
 
@@ -342,7 +352,8 @@ mod tests {
 
     #[test]
     fn categories_joined_or_null() {
-        let json = r#"{"books":[{"id":1,"categories":["Fiction","Horror"]},{"id":2,"categories":[]}]}"#;
+        let json =
+            r#"{"books":[{"id":1,"categories":["Fiction","Horror"]},{"id":2,"categories":[]}]}"#;
         let books = parse_books_json(json);
         assert_eq!(books[0].categories.as_deref(), Some("Fiction, Horror"));
         assert_eq!(books[1].categories, None);

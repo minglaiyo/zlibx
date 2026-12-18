@@ -19,6 +19,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../utils/app_log.dart';
 import 'breadcrumb_buffer.dart';
 import 'error_fingerprint.dart';
 import 'error_report_models.dart';
@@ -211,13 +212,12 @@ class ErrorReporter {
           breadcrumbs: crumbs,
         );
         final stored = await store.record(report);
-        if (kDebugMode) {
-          debugPrint(
-            '[error-report] ${stored.severity.name} '
-            '${stored.category.name} ${stored.source}: '
-            '${stored.message} (x${stored.occurrenceCount})',
-          );
-        }
+        AppLog.debug(
+          '${stored.severity.name} ${stored.category.name} '
+          '${stored.source}: ${stored.message} '
+          '(x${stored.occurrenceCount})',
+          tag: 'error-report',
+        );
       } on Object {
         // Reporting must never throw into the caller.
       }

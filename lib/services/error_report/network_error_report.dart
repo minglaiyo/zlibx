@@ -147,6 +147,7 @@ String _networkKind(DioException error, int? status) {
     case DioExceptionType.connectionTimeout:
     case DioExceptionType.sendTimeout:
     case DioExceptionType.receiveTimeout:
+    case DioExceptionType.transformTimeout:
       return 'timeout';
     case DioExceptionType.badCertificate:
       return 'tls';

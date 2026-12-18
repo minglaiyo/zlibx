@@ -908,7 +908,39 @@
   "noFailedDownloads": "No failed downloads",
   "downloadNotificationIdle": "다운로드 중…",
   "downloadNotificationProgress": "다운로드 중 {percent}%",
-  "@downloadNotificationProgress": {"placeholders": {"percent": {"type": "int"}}},
+  "@downloadNotificationProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "downloadNotificationProgressMulti": "{count}개 작업 · 다운로드 중 {percent}%",
-  "@downloadNotificationProgressMulti": {"placeholders": {"count": {"type": "int"}, "percent": {"type": "int"}}}
+  "@downloadNotificationProgressMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "errorReports": "오류 보고서",
+  "errorReportsSubtitle": "충돌 및 오류 기록을 보고 개발자에게 복사 또는 공유",
+  "errorReportsCount": "{count}개",
+  "errorReportsEmpty": "오류 기록 없음",
+  "errorReportsCopyAll": "모두 복사",
+  "errorReportsClearAll": "모두 지우기",
+  "errorReportsClearConfirm": "모든 오류 보고서를 삭제할까요?",
+  "errorReportsCopied": "복사됨",
+  "errorReportsCopy": "복사",
+  "errorReportsNoSummary": "(요약 없음)",
+  "@errorReportsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

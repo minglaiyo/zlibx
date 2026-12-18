@@ -119,6 +119,7 @@ class DomainProbe {
     final client =
         dio ??
         createDio(
+          reportNetworkErrors: false,
           connectTimeout: requestTimeout,
           receiveTimeout: requestTimeout,
         );
@@ -280,6 +281,7 @@ class DomainProbe {
     final client =
         dio ??
         createDio(
+          reportNetworkErrors: false,
           connectTimeout: requestTimeout,
           receiveTimeout: requestTimeout,
         );

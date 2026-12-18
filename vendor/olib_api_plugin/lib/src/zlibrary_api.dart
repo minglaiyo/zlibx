@@ -249,6 +249,13 @@ abstract class ZLibraryApiBase {
   /// re-verification per request.
   void Function()? onSessionRejected;
 
+  /// 网络失败上报钩子（2026-12-18 错误报告移植）：`_fromError`
+  /// 漏斗在每次 DioException 时调用，app 接到错误报告体系
+  /// （分类/脱敏/去重都在 app 层，插件只递交原始异常）。
+  /// 与 resolveCacheLookup 同为静态钩子模式；null = 不上报，
+  /// 接口行为不变。钩子自身抛错会被吞掉，绝不影响请求返回。
+  static void Function(DioException error)? onNetworkFailure;
+
   bool _sessionRejectionReported = false;
 
   /// Cloudflare block verdict for a response. The body markers alone

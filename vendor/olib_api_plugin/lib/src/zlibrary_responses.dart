@@ -20,6 +20,13 @@ extension _ZLibraryApiResponses on ZLibraryApiBase {
   _Raw _fromError(DioException e) {
     final raw = _rawFromError(e);
     _noticeSessionRejection(raw);
+    // 错误报告钩子：所有请求助手的 DioException 都经此漏斗。
+    // 取消/额度等业务状态由 app 层判定是否上报。
+    try {
+      ZLibraryApiBase.onNetworkFailure?.call(e);
+    } on Object {
+      // 上报失败绝不影响请求返回。
+    }
     return raw;
   }
 

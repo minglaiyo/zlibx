@@ -355,6 +355,22 @@ mixin _DownloadEngineMixin on _DownloadPathsMixin {
         }
       }
       if (!ctx.cancelToken.isCancelled) {
+        // Error reports (Kotlin parity): download failures land in
+        // Settings → Error reports. Quota exhaustion is a business
+        // state, not a bug, so it is not reported.
+        if (classifyZlibError(message: zlibErrorText(e)) !=
+            ZlibErrorKind.quotaExhausted) {
+          ErrorReporter.global.reportThrowable(
+            e,
+            source: 'download',
+            category: ErrorCategory.download,
+            extras: {
+              'bookId': ctx.book.id.toString(),
+              'format': ctx.book.extension ?? '',
+              'title': ctx.book.title,
+            },
+          );
+        }
         _updateTask(
           ctx.id,
           (t) => t.copyWith(
@@ -660,7 +676,7 @@ mixin _DownloadEngineMixin on _DownloadPathsMixin {
             // The Dio is a single-use instance for this one download:
             // close it in a finally so a failed or cancelled download
             // does not leak its HttpClient (O13).
-            final dio = createDio(receiveTimeout: null);
+            final dio = createDio(receiveTimeout: null, reportNetworkErrors: false);
             try {
               await _downloadResumable(
                 dio,

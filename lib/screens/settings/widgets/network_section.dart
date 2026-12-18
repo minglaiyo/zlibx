@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/domain_provider.dart';
 import '../../../providers/speed_test_provider.dart';
+import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/domain_selector.dart';
 import '../mirrors_page.dart';
@@ -69,6 +70,18 @@ class NetworkSection extends ConsumerWidget {
             onTap: () => Navigator.of(
               context,
             ).push(MaterialPageRoute(builder: (_) => const MirrorsPage())),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Error reports (ported from the Kotlin rewrite): crash and
+        // error records the user can copy/share with the developer.
+        SettingsCard(
+          child: ListTile(
+            leading: const Icon(Icons.bug_report_outlined),
+            title: Text(t.errorReports),
+            subtitle: Text(t.errorReportsSubtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => AppRoutes.openErrorReports<void>(context),
           ),
         ),
       ],

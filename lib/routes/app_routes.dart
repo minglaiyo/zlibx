@@ -28,6 +28,7 @@ import '../screens/reader/reader_screen.dart';
 import '../screens/recent/recent_books_screen.dart';
 import '../screens/search/barcode_scanner_screen.dart';
 import '../screens/search/search_screen.dart';
+import '../screens/settings/error_reports_screen.dart';
 import '../screens/settings/history_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/web_service_screen.dart';
@@ -64,6 +65,7 @@ class AppRoutes {
   static const String categoriesDirectory = '/categories-directory';
   static const String author = '/author';
   static const String webService = '/web-service';
+  static const String errorReports = '/error-reports';
 
   // ── Typed navigation helpers (routes that take arguments) ──────────
   //
@@ -239,6 +241,10 @@ class AppRoutes {
   static Future<T?> openWebService<T extends Object?>(BuildContext context) =>
       Navigator.of(context).pushNamed<T>(webService);
 
+  /// Settings → Error reports (crash/error records).
+  static Future<T?> openErrorReports<T extends Object?>(BuildContext context) =>
+      Navigator.of(context).pushNamed<T>(errorReports);
+
   /// The download-history page.
   static Future<T?> openHistory<T extends Object?>(BuildContext context) =>
       Navigator.of(context).pushNamed<T>(history);
@@ -362,6 +368,7 @@ Map<String, WidgetBuilder> buildAppRoutes() {
         const Scaffold(body: LocalDownloadsScreen()),
     AppRoutes.viewHistory: (context) => const ViewHistoryScreen(),
     AppRoutes.webService: (context) => const WebServiceScreen(),
+    AppRoutes.errorReports: (context) => const ErrorReportsScreen(),
     AppRoutes.recentBooks: (context) => const RecentBooksScreen(),
     AppRoutes.popularBooks: (context) => const PopularBooksScreen(),
     AppRoutes.similarBooks: (context) {

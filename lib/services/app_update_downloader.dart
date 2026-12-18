@@ -165,7 +165,7 @@ class AppUpdateDownloader extends Notifier<AppUpdateDownloadState> {
     final runId = ++_runId;
     final cancelToken = CancelToken();
     _cancelToken = cancelToken;
-    final dio = createDio(receiveTimeout: null);
+    final dio = createDio(receiveTimeout: null, reportNetworkErrors: false);
 
     // 已有断点：初始进度就是断点大小，续传从这里开始。
     var received = 0;

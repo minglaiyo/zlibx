@@ -29,13 +29,14 @@ void main() {
         AppRoutes.categoriesDirectory,
         AppRoutes.author,
         AppRoutes.webService,
+        AppRoutes.errorReports,
       };
 
       final routes = buildAppRoutes();
 
-      expect(expected.length, 24);
+      expect(expected.length, 25);
       expect(routes.keys.toSet(), expected);
-      expect(routes.length, 24);
+      expect(routes.length, 25);
     });
 
     test('/web-service route is reachable', () {

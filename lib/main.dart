@@ -38,6 +38,7 @@ void main() async {
   installGlobalErrorHooks();
 
   await HiveService.init();
+  await attachErrorReporter();
   registerRustParsers();
   registerBackgroundDownload();
   registerWebKeepalive();
@@ -178,6 +179,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
         return MaterialApp(
           navigatorKey: rootNavigatorKey,
+          navigatorObservers: [ErrorReportNavObserver()],
           title: 'zlibx',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightThemeFromScheme(lightDynamic),

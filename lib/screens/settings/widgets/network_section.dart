@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/domain_provider.dart';
-import '../../../routes/app_routes.dart';
 import '../../../providers/speed_test_provider.dart';
+import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/domain_selector.dart';
 import '../mirrors_page.dart';

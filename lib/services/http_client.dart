@@ -16,6 +16,8 @@
 import 'package:dio/dio.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
+import 'error_report/network_error_report.dart';
+
 /// Desktop-Chrome User-Agent shared by the app's HTTP clients.
 const String kDefaultUserAgent =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
@@ -29,6 +31,11 @@ Dio createDio({
   Duration sendTimeout = const Duration(seconds: 30),
   Duration? receiveTimeout = const Duration(seconds: 30),
   Map<String, dynamic>? headers,
+  // Network failures report to Settings -> Error reports by
+  // default (Kotlin NetworkClient.fail parity). Opt out where
+  // failure is expected (mirror probes / speed tests) or already
+  // reported under another category (download streams).
+  bool reportNetworkErrors = true,
 }) {
   final dio = Dio(
     BaseOptions(
@@ -39,5 +46,10 @@ Dio createDio({
     ),
   );
   dio.interceptors.add(DiamWallInterceptor(dio));
+  // After DiamWall: a wall solve that resolves the error must not
+  // also file a network report.
+  if (reportNetworkErrors) {
+    dio.interceptors.add(NetworkErrorReportInterceptor());
+  }
   return dio;
 }

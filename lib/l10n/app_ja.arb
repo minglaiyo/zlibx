@@ -908,7 +908,39 @@
   "noFailedDownloads": "No failed downloads",
   "downloadNotificationIdle": "ダウンロード中…",
   "downloadNotificationProgress": "ダウンロード中 {percent}%",
-  "@downloadNotificationProgress": {"placeholders": {"percent": {"type": "int"}}},
+  "@downloadNotificationProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "downloadNotificationProgressMulti": "{count} 件のタスク · ダウンロード中 {percent}%",
-  "@downloadNotificationProgressMulti": {"placeholders": {"count": {"type": "int"}, "percent": {"type": "int"}}}
+  "@downloadNotificationProgressMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "errorReports": "エラーレポート",
+  "errorReportsSubtitle": "クラッシュとエラーの記録を表示し、開発者にコピーまたは共有",
+  "errorReportsCount": "{count} 件",
+  "errorReportsEmpty": "エラー記録はありません",
+  "errorReportsCopyAll": "すべてコピー",
+  "errorReportsClearAll": "すべて削除",
+  "errorReportsClearConfirm": "すべてのエラーレポートを削除しますか？",
+  "errorReportsCopied": "コピーしました",
+  "errorReportsCopy": "コピー",
+  "errorReportsNoSummary": "(概要なし)",
+  "@errorReportsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

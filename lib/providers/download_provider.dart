@@ -18,6 +18,8 @@ import '../l10n/generated/app_localizations.dart';
 import '../l10n/locale_resolution.dart';
 import '../models/display_book.dart';
 import '../services/download_foreground_service.dart';
+import '../services/error_report/error_report_models.dart';
+import '../services/error_report/error_reporter.dart';
 import '../services/download_stall_guard.dart';
 import '../services/download_target.dart';
 import '../services/hive_service.dart';

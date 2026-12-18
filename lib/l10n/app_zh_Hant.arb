@@ -908,7 +908,39 @@
   "noFailedDownloads": "沒有失敗的下載",
   "downloadNotificationIdle": "下載中…",
   "downloadNotificationProgress": "下載中 {percent}%",
-  "@downloadNotificationProgress": {"placeholders": {"percent": {"type": "int"}}},
+  "@downloadNotificationProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "downloadNotificationProgressMulti": "{count} 個任務 · 下載中 {percent}%",
-  "@downloadNotificationProgressMulti": {"placeholders": {"count": {"type": "int"}, "percent": {"type": "int"}}}
+  "@downloadNotificationProgressMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "errorReports": "錯誤報告",
+  "errorReportsSubtitle": "查看崩潰與錯誤記錄，複製或分享給開發者",
+  "errorReportsCount": "共 {count} 條",
+  "errorReportsEmpty": "無錯誤記錄",
+  "errorReportsCopyAll": "複製全部",
+  "errorReportsClearAll": "清空全部",
+  "errorReportsClearConfirm": "刪除全部錯誤報告？",
+  "errorReportsCopied": "已複製",
+  "errorReportsCopy": "複製",
+  "errorReportsNoSummary": "(無摘要)",
+  "@errorReportsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

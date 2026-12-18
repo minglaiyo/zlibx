@@ -214,7 +214,7 @@ Future<DownloadTarget> resolveExternalDownload(BookInfoData info) async {
     // only) + HTML parse.
     // M9: a single-use Dio — close it so its HttpClient (and
     // keep-alive pool) does not leak into a long session.
-    final dio = createDio();
+    final dio = createDio(reportNetworkErrors: false);
     try {
       // Cancel the underlying request on timeout: otherwise the slow
       // page keeps downloading in the background after this route

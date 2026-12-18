@@ -5,6 +5,7 @@ class HiveService {
   static const String authBoxName = 'auth';
   static const String booklistHtmlBoxName = 'booklist_html';
   static const String viewHistoryBoxName = 'view_history';
+  static const String errorReportsBoxName = 'error_reports';
 
   /// 业务数据库（审查 A1，2026-11-20）：收藏 / 下载历史（A2 逐条键）/
   /// 服务端历史缓存 / 详情附加元数据 / 已下载元数据。首帧后才开
@@ -23,6 +24,9 @@ class HiveService {
     await Future.wait([
       Hive.openBox(settingsBoxName),
       Hive.openBox(authBoxName),
+      // Error reports open with the primary boxes: a crash during
+      // startup must still land in the store (≤80 small JSON rows).
+      Hive.openBox(errorReportsBoxName),
     ]);
   }
 
@@ -79,4 +83,5 @@ class HiveService {
   static Box<dynamic> get authBox => Hive.box(authBoxName);
   static LazyBox<dynamic> get booklistHtmlBox => Hive.lazyBox(booklistHtmlBoxName);
   static Box<dynamic> get viewHistoryBox => Hive.box(viewHistoryBoxName);
+  static Box<dynamic> get errorReportsBox => Hive.box(errorReportsBoxName);
 }

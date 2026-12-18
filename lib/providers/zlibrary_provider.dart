@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
+import '../services/error_report/network_error_report.dart';
 import '../services/hive_service.dart';
 import '../services/storage_service.dart';
 import 'auth_provider.dart';
@@ -72,5 +73,10 @@ final zlibraryApiProvider = Provider<ZLibraryApi>((ref) {
   // (AuthNotifier reads this one while building).
   api.onSessionRejected = () =>
       ref.read(authProvider.notifier).handleSessionRejected();
+  // Network failures from the vendor client report through the
+  // same funnel as app-side Dio clients (Kotlin NetworkClient.fail
+  // parity); classification/sanitizing/dedup live in
+  // network_error_report.dart.
+  ZLibraryApiBase.onNetworkFailure = reportNetworkFailure;
   return api;
 });

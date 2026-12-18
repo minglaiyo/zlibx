@@ -3,9 +3,12 @@
 // extraction — execution order and behaviour are unchanged; the long
 // inline comments moved here as doc comments on each function.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core/rust_annas.dart';
 import 'core/rust_article.dart';
@@ -19,6 +22,9 @@ import 'services/app_lock_service.dart';
 import 'services/challenge_html_cache.dart';
 import 'services/domain_probe.dart';
 import 'services/download_foreground_service.dart';
+import 'services/error_report/error_report_models.dart';
+import 'services/error_report/error_report_store.dart';
+import 'services/error_report/error_reporter.dart';
 import 'services/hive_service.dart';
 import 'services/instance_manager.dart';
 import 'services/mirror_trust.dart';
@@ -54,6 +60,12 @@ void installGlobalErrorHooks() {
       );
     }
     logIgnored('flutter', details.exception, stack: details.stack);
+    ErrorReporter.global.reportThrowable(
+      details.exception,
+      stack: details.stack,
+      source: 'flutter',
+      category: ErrorCategory.ui,
+    );
   };
   PlatformDispatcher.instance.onError = (error, stack) {
     if (kDebugMode) {
@@ -65,6 +77,14 @@ void installGlobalErrorHooks() {
       );
     }
     logIgnored('platform', error, stack: stack);
+    ErrorReporter.global.breadcrumb('crash', '未捕获异步异常: ${error.runtimeType}');
+    ErrorReporter.global.reportThrowable(
+      error,
+      stack: stack,
+      source: 'platform',
+      category: ErrorCategory.crash,
+      severity: ErrorSeverity.fatal,
+    );
     return true;
   };
 }
@@ -200,4 +220,75 @@ void registerChallengeSolverFallback(
     );
     return solved == true ? ChallengeHtmlCache.get(url) : null;
   };
+}
+
+/// Attaches the persistent store to the global error reporter once
+/// Hive is open, and records the startup breadcrumb. Reports filed
+/// before this point (global hooks install earlier) are queued by
+/// the reporter and flushed here.
+Future<void> attachErrorReporter() async {
+  var environment = ErrorEnvironment(
+    osVersion: Platform.operatingSystemVersion,
+    device: Platform.operatingSystem,
+  );
+  try {
+    final info = await PackageInfo.fromPlatform();
+    environment = ErrorEnvironment(
+      appVersion: info.version,
+      versionCode: int.tryParse(info.buildNumber) ?? 0,
+      osVersion: Platform.operatingSystemVersion,
+      device: Platform.operatingSystem,
+    );
+  } on Object catch (error) {
+    logIgnored('error_report_env', error);
+  }
+  ErrorReporter.global.attach(
+    store: ErrorReportStore(HiveService.errorReportsBox),
+    environment: environment,
+    networkSummary: _networkSummary,
+  );
+  ErrorReporter.global.breadcrumb(
+    'app',
+    '应用启动 zlibx ${environment.appVersion} (${environment.versionCode})',
+  );
+}
+
+/// One-line network summary attached to each report, mirroring the
+/// Kotlin side's transport summary.
+Future<String?> _networkSummary() async {
+  try {
+    final results = await Connectivity().checkConnectivity();
+    if (results.isEmpty || results.contains(ConnectivityResult.none)) {
+      return '无活动网络';
+    }
+    return results.map((r) => r.name).join('+');
+  } on Object {
+    return null;
+  }
+}
+
+/// Navigation breadcrumb observer: records route names only (no
+/// arguments), like the Kotlin side's nav breadcrumb.
+class ErrorReportNavObserver extends NavigatorObserver {
+  void _record(Route<dynamic>? route) {
+    final name = route?.settings.name;
+    if (name != null && name.isNotEmpty) {
+      ErrorReporter.global.breadcrumb('nav', name);
+    }
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _record(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    _record(newRoute);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _record(previousRoute);
+  }
 }

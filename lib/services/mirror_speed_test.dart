@@ -33,6 +33,7 @@ class MirrorSpeedTest {
     : _dio =
           dio ??
           createDio(
+            reportNetworkErrors: false,
             connectTimeout: const Duration(seconds: 8),
             receiveTimeout: const Duration(seconds: 8),
           );

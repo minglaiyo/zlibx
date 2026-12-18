@@ -915,7 +915,39 @@
   "noFailedDownloads": "No failed downloads",
   "downloadNotificationIdle": "Downloading…",
   "downloadNotificationProgress": "Downloading {percent}%",
-  "@downloadNotificationProgress": {"placeholders": {"percent": {"type": "int"}}},
+  "@downloadNotificationProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "downloadNotificationProgressMulti": "{count} tasks · Downloading {percent}%",
-  "@downloadNotificationProgressMulti": {"placeholders": {"count": {"type": "int"}, "percent": {"type": "int"}}}
+  "@downloadNotificationProgressMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "errorReports": "Error reports",
+  "errorReportsSubtitle": "View crash and error records, copy or share with the developer",
+  "errorReportsCount": "{count} reports",
+  "errorReportsEmpty": "No error records",
+  "errorReportsCopyAll": "Copy all",
+  "errorReportsClearAll": "Clear all",
+  "errorReportsClearConfirm": "Delete all error reports?",
+  "errorReportsCopied": "Copied",
+  "errorReportsCopy": "Copy",
+  "errorReportsNoSummary": "(no summary)",
+  "@errorReportsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

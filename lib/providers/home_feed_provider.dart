@@ -45,6 +45,8 @@ final recommendedBooksProvider = FutureProvider<List<Book>>((ref) async {
 /// most-popular 及 popular 排序搜索）。
 /// 分类浏览是 HTML 页（getCategoryBooks），一页约 50 本；不够时顺取下
 /// 一页补满，最多取 3 页。分类为空时换一个分类重试，最多 3 个。
+/// 分类页整批抽不出书（或首个分类请求就失败）时改走搜索兜底（见
+/// [_fetchRandomBatchBooks]）——分类页空白/被墙时首页不再是空流或错误页。
 ///
 /// 刷新语义（用户 2026-11-13 定：每次刷新都换）不变；2026-11-20 加
 /// 启动缓存（[RandomFeedCache]，用户定）：**重开 app 的第一次构建**
@@ -116,21 +118,19 @@ Future<List<DisplayBook>> fetchRandomFeedBatch({
   _prefetchedBatchUserId = null;
   final random = _feedRandom();
   const target = 50;
-  for (var attempt = 0; attempt < 3; attempt++) {
-    final books = await _randomCategoryBooks(
-      api,
-      random,
-      target,
-      userId: userId,
-      userKey: userKey,
-    );
-    if (books.isNotEmpty) {
-      final result = books.map((b) => b.toDisplay()).toList();
-      _recordShown(result);
-      unawaited(RandomFeedCache.persist(userId, books));
-      unawaited(prefetchRandomBatch(api, userId: userId, userKey: userKey));
-      return result;
-    }
+  final books = await _fetchRandomBatchBooks(
+    api,
+    random,
+    target,
+    userId: userId,
+    userKey: userKey,
+  );
+  if (books.isNotEmpty) {
+    final result = books.map((b) => b.toDisplay()).toList();
+    _recordShown(result);
+    unawaited(RandomFeedCache.persist(userId, books));
+    unawaited(prefetchRandomBatch(api, userId: userId, userKey: userKey));
+    return result;
   }
   return <DisplayBook>[];
 }
@@ -173,19 +173,16 @@ Future<void> prefetchRandomBatch(
   try {
     final random = _feedRandom();
     const target = 50;
-    for (var attempt = 0; attempt < 3; attempt++) {
-      final books = await _randomCategoryBooks(
-        api,
-        random,
-        target,
-        userId: userId,
-        userKey: userKey,
-      );
-      if (books.isNotEmpty) {
-        _prefetchedBatch = books;
-        _prefetchedBatchUserId = userId;
-        return;
-      }
+    final books = await _fetchRandomBatchBooks(
+      api,
+      random,
+      target,
+      userId: userId,
+      userKey: userKey,
+    );
+    if (books.isNotEmpty) {
+      _prefetchedBatch = books;
+      _prefetchedBatchUserId = userId;
     }
   } catch (error) {
     // Best-effort only: a failed prefetch just means the next refresh
@@ -245,6 +242,38 @@ int pickRandomPage(Random random, int totalPages) {
   return 1 + random.nextInt(span);
 }
 
+/// 搜索兜底的主题词池：宽泛中文题材词，单个词就能搜出很多页；每次
+/// 随机取一个当 message 搜（2026-12-19 自 Kotlin 版移植）。
+@visibleForTesting
+const List<String> kRandomTopicWords = [
+  '历史', '小说', '心理学', '哲学', '文学', '经济学', '传记', '科普',
+  '艺术', '数学', '物理学', '医学', '法律', '军事', '教育', '社会学',
+  '宗教', '诗歌', '科幻', '摄影',
+];
+
+/// 兜底页码窗口：只在搜索前几页里抽（深页结果发散、未必有书）。
+@visibleForTesting
+const int kRandomTopicPageWindow = 5;
+
+/// 兜底最多试几个主题词（首个非空就返回）。
+@visibleForTesting
+const int kRandomTopicAttempts = 2;
+
+/// 兜底一页取书数：与站点搜索默认一页 20 本一致（实测约 2 秒出书）。
+@visibleForTesting
+const int kRandomTopicPageSize = 20;
+
+/// 兜底主题词：在 [kRandomTopicWords] 里均匀抽一个（与分类抽样同一
+/// 款随机源，注入时可复现）。
+@visibleForTesting
+String pickRandomTopic(Random random) =>
+    kRandomTopicWords[random.nextInt(kRandomTopicWords.length)];
+
+/// 兜底页码：1..[window]，与分类页的 [pickRandomPage] 各用各的窗口。
+@visibleForTesting
+int pickRandomTopicPage(Random random, {int window = kRandomTopicPageWindow}) =>
+    1 + random.nextInt(window < 1 ? 1 : window);
+
 /// 两级抽分类：先在一级分类里均匀挑一个门类，再在"它自己 + 它的子
 /// 分类"里均匀挑一个。
 ///
@@ -297,6 +326,83 @@ Set<String> excludedBookIdsFor(String? userId) {
     out.addAll(StorageService().getFavoritesSyncForAccount(userId));
   }
   return out;
+}
+
+/// 单批核心：随机分类抽取 → 搜索兜底。`fetchRandomFeedBatch`（展示
+/// 路）与 `prefetchRandomBatch`（预取路）共用同一套规则。
+///
+/// 分类：最多抽 3 个分类，抽到非空即返回；**首个分类请求失败**（网络
+/// /验证墙）不立刻报错，先试搜索兜底（2026-12-19 自 Kotlin 版移植：
+/// 之前首个失败直接把首页掀成错误页，随机推送不可用）。
+///
+/// 搜索兜底：一个随机主题词（[pickRandomTopic]）在窗口内随机翻一页
+/// eAPI 搜索（[kRandomTopicPageSize] 本/页，实测约 2 秒出书）当一批
+/// 随机书；首个非空结果即返回，空页/失败换下一个主题词，最多
+/// [kRandomTopicAttempts] 次。兜底批与分类批共用同一套排序规则
+/// （批内去重、先没看过后补已看，见 [pickUnseen]）。
+///
+/// 失败语义：兜底也失败时优先透传原始分类失败——站点坏了不静默成
+/// 空流；分类与兜底都空才返回空列表（合法空态，不报错）。
+Future<List<Book>> _fetchRandomBatchBooks(
+  ZLibraryApi api,
+  Random random,
+  int target, {
+  String? userId,
+  String? userKey,
+}) async {
+  Object? categoryFailure;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    final List<Book> books;
+    try {
+      books = await _randomCategoryBooks(
+        api,
+        random,
+        target,
+        userId: userId,
+        userKey: userKey,
+      );
+    } on Object catch (error) {
+      // 首个分类请求失败：记下原始错误，交给搜索兜底先试。
+      categoryFailure = error;
+      break;
+    }
+    if (books.isNotEmpty) return books;
+  }
+  final excludeIds = excludedBookIdsFor(userId);
+  Object? topicFailure;
+  for (var attempt = 0; attempt < kRandomTopicAttempts; attempt++) {
+    final topic = pickRandomTopic(random);
+    final page = pickRandomTopicPage(random);
+    final List<Book> found;
+    try {
+      final response = await api.search(
+        message: topic,
+        page: page,
+        limit: kRandomTopicPageSize,
+      );
+      if (!response.success) {
+        topicFailure = StateError(response.error ?? 'topic search failed');
+        continue;
+      }
+      found = response.data ?? const <Book>[];
+    } on Object catch (error) {
+      // 网络层异常与 success:false 同等对待：换下一个主题词。
+      topicFailure = error;
+      continue;
+    }
+    // 与分类批同一套规则：批内按 id 去重（页间可能重叠），再跳过
+    // 排除名单，不足用看过的补。
+    final seen = <int>{};
+    final ordered = pickUnseen(
+      [for (final book in found) if (seen.add(book.id)) book],
+      excludeIds,
+      target,
+    );
+    if (ordered.isNotEmpty) return ordered;
+  }
+  if (categoryFailure != null) throw categoryFailure;
+  if (topicFailure != null) throw topicFailure;
+  return const <Book>[];
 }
 
 /// 从一个随机分类里取 [target] 本书：先取第 1 页拿到总页数（本会话

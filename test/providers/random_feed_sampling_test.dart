@@ -311,6 +311,100 @@ void main() {
       );
     });
   });
+
+  group('搜索兜底（2026-12-19，自 Kotlin 版移植）', () {
+    test('分类整批抽不出书时，兜底出一页主题搜索当一批', () async {
+      // 3 个分类候选都回空页（线上验证墙/空壳形态）→ 兜底第 1 个主题
+      // 词搜出空页换下一个，第 2 个搜出书当一批随机书。
+      final api = _FakeCategoryApi(
+        totalPages: 40,
+        pageSize: 0,
+        searchResponses: [
+          ApiResponse.ok(const <Book>[]),
+          ApiResponse.ok([_book(201), _book(202), _book(203)]),
+        ],
+      );
+      final container = _container(api);
+      setRandomFeedRandomForTest(Random(_seed));
+
+      final batch = await container.read(randomBooksProvider.future);
+
+      expect(batch.map((b) => b.id), ['201', '202', '203']);
+      // 3 个分类都抽空了才落到兜底（每个分类至少 1 次请求）。
+      expect(api.requests.length, greaterThanOrEqualTo(3));
+      // 兜底请求形态：词池里的主题词、窗口内的页码、一页 20 本。
+      expect(api.searchRequests, isNotEmpty);
+      final search = api.searchRequests.first;
+      expect(kRandomTopicWords, contains(search.message));
+      expect(search.page, inInclusiveRange(1, kRandomTopicPageWindow));
+      expect(search.limit, kRandomTopicPageSize);
+    });
+
+    test('分类与兜底都空 → 合法空态，不报错', () async {
+      final api = _FakeCategoryApi(
+        totalPages: 1,
+        pageSize: 0,
+        searchResponses: [
+          ApiResponse.ok(const <Book>[]),
+          ApiResponse.ok(const <Book>[]),
+        ],
+      );
+      final container = _container(api);
+      setRandomFeedRandomForTest(Random(_seed));
+
+      final batch = await container.read(randomBooksProvider.future);
+
+      expect(batch, isEmpty);
+      // 前台的兜底尝试全部用掉（后台预取还会再试，stub 耗尽回失败）。
+      expect(
+        api.searchRequests.length,
+        greaterThanOrEqualTo(kRandomTopicAttempts),
+      );
+    });
+
+    test('兜底也失败时透传原始分类失败，不静默成空流', () async {
+      // 分类请求直接失败（网络/500）→ 先试兜底；兜底也失败就上报原始
+      // 失败——"站点坏了"不得静默成空流。错误消息是分类那条，证明
+      // 透传的确实是原始失败而不是兜底自己的错误。
+      final api = _FakeCategoryApi(
+        totalPages: 1,
+        categoryFails: true,
+        searchResponses: [
+          ApiResponse.fail('search service temporary unavailable'),
+          ApiResponse.fail('search service temporary unavailable'),
+        ],
+      );
+      final container = _container(api);
+      setRandomFeedRandomForTest(Random(_seed));
+
+      await expectLater(
+        container.read(randomBooksProvider.future),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            contains('category blocked'),
+          ),
+        ),
+      );
+      expect(api.searchRequests, isNotEmpty);
+    });
+
+    test('兜底主题词来自词池、页码来自窗口，词池无重复', () {
+      final random = Random(_seed);
+      for (var i = 0; i < 500; i++) {
+        expect(kRandomTopicWords, contains(pickRandomTopic(random)));
+        expect(
+          pickRandomTopicPage(random),
+          inInclusiveRange(1, kRandomTopicPageWindow),
+        );
+      }
+      for (var i = 0; i < 200; i++) {
+        expect(pickRandomTopicPage(random, window: 2), inInclusiveRange(1, 2));
+      }
+      expect(kRandomTopicWords.toSet().length, kRandomTopicWords.length);
+    });
+  });
 }
 
 /// 均匀抽 841 个分类时，门类之间的期望差距（旧写法的量化对比）。
@@ -350,16 +444,28 @@ class _FakeCategoryApi implements ZLibraryApi {
     required this.totalPages,
     this.fixedPool = false,
     this.pageSize = 50,
+    this.categoryFails = false,
+    this.searchResponses = const [],
   });
 
   final int totalPages;
 
   /// 每页给几本：小于 50 时每次刷新都会走到"顺取下一页补满"那条路。
+  /// 0 = 分类页一直空（搜索兜底的触发条件之一）。
   final int pageSize;
 
   /// 每页都给同一批书 id（模拟"这个分类的书全看过"）。
   final bool fixedPool;
+
+  /// 每个分类第 1 页都回失败（模拟网络/500——触发兜底的另一条件）。
+  final bool categoryFails;
+
+  /// 搜索兜底的应答脚本，按请求顺序出队；耗尽后一律回失败。
+  final List<ApiResponse<List<Book>>> searchResponses;
+  int _searchIndex = 0;
+
   final List<({int categoryId, int page})> requests = [];
+  final List<({String? message, int? page, int? limit})> searchRequests = [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -373,6 +479,10 @@ class _FakeCategoryApi implements ZLibraryApi {
     CancelToken? cancelToken,
   }) async {
     requests.add((categoryId: categoryId, page: page));
+    if (categoryFails) {
+      // 非验证墙的普通失败：isChallengeError 不命中，不会走 solver。
+      return ApiResponse.fail('category blocked');
+    }
     return ApiResponse.ok(
       CategoryPage(
         books: [
@@ -386,6 +496,26 @@ class _FakeCategoryApi implements ZLibraryApi {
         totalPages: totalPages,
       ),
     );
+  }
+
+  @override
+  Future<ApiResponse<List<Book>>> search({
+    String? message,
+    int? yearFrom,
+    int? yearTo,
+    List<String>? languages,
+    List<String>? extensions,
+    String? order,
+    int? page,
+    int? limit,
+    bool? exact,
+    CancelToken? cancelToken,
+  }) async {
+    searchRequests.add((message: message, page: page, limit: limit));
+    if (_searchIndex >= searchResponses.length) {
+      return ApiResponse.fail('search stub exhausted');
+    }
+    return searchResponses[_searchIndex++];
   }
 }
 

@@ -42,7 +42,7 @@ dependencies:
   intl: ^0.20.2
 
   # UI & Icons
-  cached_network_image: ^3.3.1
+  cached_network_image: ^4.1.1
   # Cover disk cache (I2): a dedicated manager — the default one (200
   # objects / 30 days) evicts covers after a couple of screens.
   flutter_cache_manager: ^3.3.1

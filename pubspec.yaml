@@ -75,7 +75,7 @@ dependencies:
   # a FlutterFragmentActivity (see MainActivity.kt).
   local_auth: ^3.0.0
   # HTML parsing for the external book sources (Anna's Archive / LibGen).
-  html: ^0.15.6
+  html: ^0.15.8
   
   # Rust HTML parser bridge (primary parse path). The Rust crate lives at
   # rust/zlibx_parsers/; flutter_rust_bridge generates the Dart↔Rust bindings

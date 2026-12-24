@@ -76,12 +76,10 @@ class PendingUriPersistenceStats {
 /// without the plugin depending on app code.
 class PendingUriWriter implements PendingDownloadWriter {
   PendingUriWriter._({
-    required String uri,
+    required this._uri,
     required String savePath,
-    String? subfolder,
-  }) : _uri = uri,
-       _savePath = savePath,
-       _subfolder = subfolder,
+    this._subfolder,
+  }) : _savePath = savePath,
        _statePath = statePathFor(savePath) {
     _live[_statePath] = this;
   }

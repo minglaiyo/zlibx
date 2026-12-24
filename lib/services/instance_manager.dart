@@ -79,9 +79,8 @@ class InstanceManager {
       _store = HivePreferenceStore();
 
   /// Tests build their own with an injected catalogue/store.
-  InstanceManager.forTest({SlumCatalogue? catalogue, PreferenceStore? store})
-    : _catalogue = catalogue ?? SlumCatalogue(),
-      _store = store;
+  InstanceManager.forTest({SlumCatalogue? catalogue, this._store})
+    : _catalogue = catalogue ?? SlumCatalogue();
 
   final SlumCatalogue _catalogue;
   final PreferenceStore? _store;

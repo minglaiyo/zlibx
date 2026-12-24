@@ -43,7 +43,7 @@ export 'package:zlibx/core/slum.dart';
 /// SLUM cannot be reached *and* nothing is cached the list is empty -
 /// the app then reports "no mirrors" instead of guessing a URL.
 class SlumCatalogue {
-  SlumCatalogue({Dio? dio, PreferenceStore? store, String? baseUrl})
+  SlumCatalogue({Dio? dio, this._store, String? baseUrl})
     : _dio =
           dio ??
           createDioWithLogging(
@@ -55,7 +55,6 @@ class SlumCatalogue {
               headers: const {'User-Agent': kDefaultUserAgent},
             ),
           ),
-      _store = store,
       _baseUrl = baseUrl ?? defaultBaseUrl;
 
   final Dio _dio;

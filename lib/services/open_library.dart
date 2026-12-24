@@ -46,7 +46,7 @@ abstract class TrendingBooksImpl {
           receiveTimeout: Duration(seconds: timeOutDuration),
         ),
       );
-      return _parser(response.data.toString());
+      return await _parser(response.data.toString());
     } on DioException catch (e) {
       _logger.warning(
         'Failed to fetch trending books',

@@ -56,18 +56,16 @@ import 'widgets/search_mode_selector.dart';
 /// that records a submitted query in the recent searches.
 class SearchExecutionController extends ChangeNotifier {
   SearchExecutionController({
-    required WidgetRef ref,
+    required this._ref,
     required this.searchController,
     required this.filters,
     required BookSource initialSource,
     required int? initialCategoryId,
     required String? initialCategoryName,
     required SearchField? initialField,
-    required void Function(String query) onRememberSearch,
-  })  : _ref = ref,
-        _source = initialSource,
-        _field = initialField,
-        _onRememberSearch = onRememberSearch {
+    required this._onRememberSearch,
+  })  : _source = initialSource,
+        _field = initialField {
     filters.categoryId = initialCategoryId;
     filters.categoryName = initialCategoryName;
     scrollHandler = SearchScrollHandler(onLoadMore: loadMore);

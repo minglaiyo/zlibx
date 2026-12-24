@@ -182,8 +182,7 @@ bool _isQuotaExhausted(DioException error) {
 /// wall solve that resolves the error does not also file a report.
 /// Never touches headers or bodies.
 class NetworkErrorReportInterceptor extends Interceptor {
-  NetworkErrorReportInterceptor({ErrorReporter? reporter})
-    : _reporter = reporter;
+  NetworkErrorReportInterceptor({this._reporter});
 
   final ErrorReporter? _reporter;
   static const String _startKey = 'errorReportStartMs';

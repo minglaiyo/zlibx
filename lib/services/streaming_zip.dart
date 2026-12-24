@@ -94,8 +94,7 @@ class StreamingZip {
   /// [zip64Threshold] is the size from which an entry (or an offset)
   /// is written ZIP64. It is 0xFFFFFFFF by the spec; tests lower it to
   /// exercise the ZIP64 path with tiny files.
-  StreamingZip(this.entries, {int zip64Threshold = _u32})
-    : _zip64Threshold = zip64Threshold {
+  StreamingZip(this.entries, {this._zip64Threshold = _u32}) {
     final laid = <_Laid>[];
     var offset = 0;
     for (final e in entries) {

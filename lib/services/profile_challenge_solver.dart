@@ -112,7 +112,7 @@ class ProfileChallengeSolver {
       // the next page tries the fast path first.
       await bridgeWallCookies(api, url);
       if (!isCurrent()) return null;
-      return parse(
+      return await parse(
         html,
         baseUrl: Uri.parse(url).origin,
       );

@@ -23,14 +23,11 @@ import '../../services/profile_challenge_solver.dart';
 /// never the Widget, never a setState.
 class ProfileBooklistsController extends ChangeNotifier {
   ProfileBooklistsController({
-    required ZLibraryApi api,
-    required int userId,
-    required String? userHash,
-    required User? Function() currentUser,
-  }) : _api = api,
-       _userId = userId,
-       _userHash = userHash,
-       _currentUser = currentUser;
+    required this._api,
+    required this._userId,
+    required this._userHash,
+    required this._currentUser,
+  });
 
   final ZLibraryApi _api;
   final int _userId;

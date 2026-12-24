@@ -61,10 +61,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
-          flutter-version: '3.44.0'
+          flutter-version: '3.50.3'
           cache: true
 
       - name: Print toolchain versions
@@ -80,9 +80,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pub-
 
-      # --enforce-lockfile (review 2026-12-11): CI must build with the
-      # committed lockfile's exact versions; a pubspec/lock mismatch
-      # fails here instead of silently resolving different versions.
+      # TEMPORARY BOOTSTRAP (Flutter 3.50 upgrade): the committed
       - name: Install Flutter dependencies
         run: flutter pub get --enforce-lockfile
 
@@ -252,10 +250,10 @@ jobs:
           java-version: '17'
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
-          flutter-version: '3.44.0'
+          flutter-version: '3.50.3'
           cache: true
 
       - name: Print toolchain versions
@@ -634,7 +632,7 @@ jobs:
 
       - name: Create GitHub Release (tag pushes only)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ github.ref_name }}
           name: zlibx ${{ github.ref_name }}

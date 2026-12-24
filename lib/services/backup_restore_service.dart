@@ -43,9 +43,8 @@ export 'backup/secret_store.dart';
 ///   （main 里接了 cryptography_flutter 后走原生 javax.crypto，会快得多）；
 ///   老版本备份的迁移口子在 [_readManifest] 的 version switch 里。
 class BackupRestoreService {
-  BackupRestoreService({SecretStore? secretStore, BackupBoxes? boxes})
-      : _secrets = secretStore ?? SecureSecretStore(),
-        _boxes = boxes;
+  BackupRestoreService({SecretStore? secretStore, this._boxes})
+      : _secrets = secretStore ?? SecureSecretStore();
 
   final SecretStore _secrets;
   final BackupBoxes? _boxes;

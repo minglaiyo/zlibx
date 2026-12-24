@@ -130,7 +130,7 @@ bool _looksLikeChallengePage(String body) {
       lower.contains('attention required');
 }
 class LibgenProvider implements SearchProvider {
-  LibgenProvider({Dio? dio, List<String>? mirrors})
+  LibgenProvider({Dio? dio, this._mirrors})
     : _dio =
           dio ??
           createDioWithLogging(
@@ -139,8 +139,7 @@ class LibgenProvider implements SearchProvider {
               receiveTimeout: const Duration(seconds: 30),
               headers: _browserHeaders,
             ),
-          ),
-      _mirrors = mirrors;
+          );
 
   final Dio _dio;
   final List<String>? _mirrors;

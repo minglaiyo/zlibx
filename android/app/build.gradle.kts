@@ -94,7 +94,7 @@ android {
             // manifest components and every Flutter plugin ships
             // consumer rules, so the file is intentionally short.
             proguardFiles(
-                getDefaultProguardFile("proguard-android.txt"),
+                getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
         }

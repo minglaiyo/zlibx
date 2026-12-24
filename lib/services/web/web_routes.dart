@@ -39,14 +39,11 @@ class WebRoutes {
   final Map<int, String> _pathCache = <int, String>{};
 
   WebRoutes({
-    required AssetLoader loadAsset,
-    required PathResolver resolvePath,
-    required TxtToEpub txt,
-    required WebPageRenderer renderer,
-  }) : _loadAsset = loadAsset,
-       _resolvePath = resolvePath,
-       _txt = txt,
-       _renderer = renderer;
+    required this._loadAsset,
+    required this._resolvePath,
+    required this._txt,
+    required this._renderer,
+  });
 
   /// Forget resolved paths (called by the service when the snapshot
   /// is swapped or the server stops).
@@ -112,9 +109,9 @@ class WebRoutes {
       }
       switch (segments.first) {
         case 'zip':
-          return _zipRoute(snapshot, segments);
+          return await _zipRoute(snapshot, segments);
         case 'request-download':
-          return _requestDownloadRoute(
+          return await _requestDownloadRoute(
             segments,
             lowerHeaders,
             onRequestDownload,
@@ -131,23 +128,23 @@ class WebRoutes {
             accessToken,
           );
         case 'download':
-          return _downloadRoute(
+          return await _downloadRoute(
             snapshot,
             segments,
             lowerHeaders['range'],
             lowerHeaders['if-range'],
           );
         case 'read':
-          return _readRoute(snapshot, segments);
+          return await _readRoute(snapshot, segments);
         case 'book':
-          return _bookRoute(
+          return await _bookRoute(
             snapshot,
             segments,
             lowerHeaders['range'],
             lowerHeaders['if-range'],
           );
         case 'reader-assets':
-          return _assetRoute(segments);
+          return await _assetRoute(segments);
         case 'search':
           return _searchRoute(snapshot, query, layout, theme);
         default:

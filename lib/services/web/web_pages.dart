@@ -15,10 +15,9 @@ class WebPageRenderer {
   WebPalette? _palette;
 
   WebPageRenderer({
-    WebPageStrings strings = WebPageStrings.english,
-    WebPalette? palette,
-  }) : _strings = strings,
-       _palette = palette;
+    this._strings = WebPageStrings.english,
+    this._palette,
+  });
 
   /// The strings the pages are currently rendered with.
   WebPageStrings get strings => _strings;

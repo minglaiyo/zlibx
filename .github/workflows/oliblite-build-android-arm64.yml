@@ -82,14 +82,8 @@ jobs:
 
       # TEMPORARY BOOTSTRAP (Flutter 3.50 upgrade): the committed
       - name: Install Flutter dependencies
-        run: flutter pub upgrade
+        run: flutter pub get --enforce-lockfile
 
-      - name: Upload regenerated pubspec.lock (bootstrap)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pubspec-lock
-          path: pubspec.lock
-          retention-days: 7
 
       - name: Analyze
         run: flutter analyze
@@ -283,7 +277,7 @@ jobs:
       # committed lockfile's exact versions; a pubspec/lock mismatch
       # fails here instead of silently resolving different versions.
       - name: Install Flutter dependencies
-        run: flutter pub upgrade
+        run: flutter pub get --enforce-lockfile
 
       # ── Rust (phase 1): the Gradle cargoBuildRust task compiles
       # rust/zlibx_parsers for arm64 during the APK build, so the

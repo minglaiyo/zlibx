@@ -22,6 +22,56 @@ pluginManagement {
     }
 }
 
+// Dependency repositories are declared centrally here (Flutter 3.50 /
+// AGP 9 template). Gradle 9.5 + AGP 9.3.1 reject project-level
+// `repositories {}` in build files, which is what the old
+// allprojects block in android/build.gradle.kts did.
+//
+// PREFER_SETTINGS, not FAIL_ON_PROJECT_REPOS: several Flutter plugin
+// modules still add their own repositories (flutter_inappwebview_android
+// does `rootProject.allprojects { repositories { google();
+// mavenCentral() } }`), and FAIL would just move the failure into
+// plugin evaluation. PREFER_SETTINGS ignores those declarations (with
+// a warning) and resolves everything from the list below, which
+// contains the same google()/mavenCentral(). No plugin in pubspec.yaml
+// needs an extra repository (no jitpack etc.); if one ever does, add
+// it here, not in a build file.
+//
+// Aliyun mirrors keep the old opt-in: only with `useCnMirror=true`
+// (command line -P, android/gradle.properties, or
+// ~/.gradle/gradle.properties), so CI resolves from google()/
+// mavenCentral() directly as before.
+val useCnMirror: Boolean = run {
+    val fromCommandLine = gradle.startParameter.projectProperties["useCnMirror"]
+    if (fromCommandLine != null) return@run fromCommandLine.toBoolean()
+    listOf(
+        file("gradle.properties"),
+        java.io.File(gradle.gradleUserHomeDir, "gradle.properties"),
+    ).firstNotNullOfOrNull { propertiesFile ->
+        if (!propertiesFile.exists()) {
+            null
+        } else {
+            java.util.Properties().apply {
+                propertiesFile.inputStream().use { load(it) }
+            }.getProperty("useCnMirror")
+        }
+    }?.toBoolean() == true
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        if (useCnMirror) {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+            maven { url = uri("https://maven.aliyun.com/repository/public") }
+        }
+        google()
+        mavenCentral()
+    }
+}
+
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.3.1" apply false
@@ -41,3 +91,15 @@ gradle.beforeProject {
         apply(plugin = "org.jetbrains.kotlin.android")
     }
 }
+
+// The settings plugins above (flutter-plugin-loader on Flutter 3.50)
+// can switch the mode to FAIL_ON_PROJECT_REPOS during settings
+// evaluation; re-assert PREFER_SETTINGS afterwards so plugin modules
+// that declare their own repositories warn instead of failing the
+// build. Registered after the plugins block is applied, so this hook
+// runs after any hook the loader registered.
+gradle.settingsEvaluated {
+    dependencyResolutionManagement
+        .repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+}
+

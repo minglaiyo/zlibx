@@ -1,10 +1,20 @@
-// Aliyun Maven mirrors are opt-in via the `useCnMirror` Gradle property
-// (e.g. `useCnMirror=true` in ~/.gradle/gradle.properties for developers
-// in China). CI and other builds resolve from google()/mavenCentral()
-// directly. The mirrors exist because plugin subprojects (e.g.
-// flutter_inappwebview) resolve their buildscript classpath from their own
+// Dependency repositories live in settings.gradle.kts
+// (dependencyResolutionManagement), per the Flutter 3.50 / AGP 9
+// template: Gradle 9.5 + AGP 9.3.1 reject project-level
+// `repositories {}` ("Build was configured to prefer settings
+// repositories over project repositories but repository 'Google' was
+// added by build file ..."). Do not re-add an allprojects
+// repositories block here.
+//
+// The buildscript block below is separate from dependency resolution
+// and stays: plugin subprojects (e.g. flutter_inappwebview) resolve
+// their buildscript classpath (their own AGP pin) from their own
 // build.gradle's google()/mavenCentral(), which 403s on direct
-// connections from China — prefixing the same mirrors here fixes that.
+// connections from China. Aliyun mirrors are opt-in via the
+// `useCnMirror` Gradle property (e.g. `useCnMirror=true` in
+// ~/.gradle/gradle.properties); CI and other builds resolve from
+// google()/mavenCentral() directly. The same opt-in mirrors are
+// declared for dependency resolution in settings.gradle.kts.
 val useCnMirror: Boolean =
     (findProperty("useCnMirror") as String?)?.toBoolean() == true
 
@@ -23,12 +33,6 @@ allprojects {
             google()
             mavenCentral()
         }
-    }
-    repositories {
-        addCnMirrors()
-        // Fallback to original
-        google()
-        mavenCentral()
     }
 }
 

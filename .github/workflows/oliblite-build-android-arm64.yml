@@ -84,6 +84,7 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get --enforce-lockfile
 
+
       - name: Analyze
         run: flutter analyze
 

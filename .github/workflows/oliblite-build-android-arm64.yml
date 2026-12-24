@@ -81,24 +81,8 @@ jobs:
             ${{ runner.os }}-pub-
 
       # TEMPORARY BOOTSTRAP (Flutter 3.50 upgrade): the committed
-      # pubspec.lock predates the new SDK/dependency constraints and
-      # no local Flutter SDK was available to regenerate it, so this
-      # job resolves fresh (`flutter pub upgrade`, which also takes
-      # the patch/minor bumps within constraints) and uploads the
-      # resulting lockfile as the `pubspec-lock` artifact.
-      # TODO before merging the upgrade PR: commit that lockfile and
-      # restore `flutter pub get --enforce-lockfile` here (review
-      # 2026-12-11: CI must build with the committed lockfile's exact
-      # versions) and delete the upload step below.
       - name: Install Flutter dependencies
-        run: flutter pub upgrade
-
-      - name: Upload regenerated pubspec.lock (bootstrap)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pubspec-lock
-          path: pubspec.lock
-          retention-days: 7
+        run: flutter pub get --enforce-lockfile
 
       - name: Analyze
         run: flutter analyze

@@ -27,11 +27,11 @@ pluginManagement {
 // `repositories {}` in build files, which is what the old
 // allprojects block in android/build.gradle.kts did.
 //
-// PREFER_SETTINGS, not FAIL_ON_PROJECT_REPOS: several Flutter plugin
+// FAIL_ON_PROJECT_REPOS, not FAIL_ON_PROJECT_REPOS: several Flutter plugin
 // modules still add their own repositories (flutter_inappwebview_android
 // does `rootProject.allprojects { repositories { google();
 // mavenCentral() } }`), and FAIL would just move the failure into
-// plugin evaluation. PREFER_SETTINGS ignores those declarations (with
+// plugin evaluation. FAIL_ON_PROJECT_REPOS ignores those declarations (with
 // a warning) and resolves everything from the list below, which
 // contains the same google()/mavenCentral(). No plugin in pubspec.yaml
 // needs an extra repository (no jitpack etc.); if one ever does, add
@@ -59,7 +59,7 @@ val useCnMirror: Boolean = run {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         if (useCnMirror) {
             maven { url = uri("https://maven.aliyun.com/repository/google") }
@@ -94,12 +94,12 @@ gradle.beforeProject {
 
 // The settings plugins above (flutter-plugin-loader on Flutter 3.50)
 // can switch the mode to FAIL_ON_PROJECT_REPOS during settings
-// evaluation; re-assert PREFER_SETTINGS afterwards so plugin modules
+// evaluation; re-assert FAIL_ON_PROJECT_REPOS afterwards so plugin modules
 // that declare their own repositories warn instead of failing the
 // build. Registered after the plugins block is applied, so this hook
 // runs after any hook the loader registered.
 gradle.settingsEvaluated {
     dependencyResolutionManagement
-        .repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+        .repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 }
 

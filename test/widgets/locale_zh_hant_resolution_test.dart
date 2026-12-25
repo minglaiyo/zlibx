@@ -14,8 +14,8 @@
 // 'settings' is used as the probe because its zh value ('设置') and
 // zh_Hant value ('設定') differ; 'cancel' would not discriminate
 // (identical in both).
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart' as gen;
 import 'package:zlibx/l10n/locale_resolution.dart';
 

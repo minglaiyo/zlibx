@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'bootstrap.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -47,7 +47,9 @@ void main() async {
   warmCaches();
   registerChallengeSolverFallback(rootNavigatorKey);
 
-  runApp(const ProviderScope(child: MyApp()));
+  // riverpod 3 默认失败自动重试 10 次：对死镜像会连打、与域名故障
+  // 转移叠加，关掉保 2.x 语义（失败即报错，换线逻辑自己处理）。
+  runApp(ProviderScope(retry: (_, _) => null, child: const MyApp()));
 }
 
 class MyApp extends ConsumerStatefulWidget {

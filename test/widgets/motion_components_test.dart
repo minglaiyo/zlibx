@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/widgets/motion/motion.dart';
 
 /// 动效组件族（v2 重写）的行为契约：
@@ -10,7 +10,7 @@ Widget app(
   Widget child, {
   bool disableAnimations = false,
 }) => MaterialApp(
-  theme: ThemeData(useMaterial3: true),
+  theme: ThemeData(),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(
       context,

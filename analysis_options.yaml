@@ -10,18 +10,6 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
-  errors:
-    # Flutter 3.50 formally deprecates package:flutter/material.dart
-    # (and cupertino.dart) in favour of the standalone material_ui
-    # package. The whole app still imports flutter/material.dart, so
-    # every file would report deprecated_member_use and `flutter
-    # analyze` (fatal infos) plus the strict-lint ratchet would fail
-    # on import lines alone. Migrating all imports to material_ui is
-    # out of scope for this final maintenance release; ignore the
-    # diagnostic until then. NOTE: this also masks other, unrelated
-    # deprecations — check `dart analyze` output manually before
-    # relying on a deprecation being caught.
-    deprecated_member_use: ignore
   exclude:
     # P3-1: generated code is never hand-edited, so lint findings
     # there are unfixable by definition. The strict profile already
@@ -61,6 +49,9 @@ linter:
     cancel_subscriptions: true
     close_sinks: true
     prefer_final_locals: true
+    # flutter_lints 6 / lints 6 新增：全仓顶层 provider/常量靠推断，
+    # 逐个标注类型是纯 churn 且 provider 类型写全反而易错，关掉。
+    strict_top_level_inference: false
     # avoid_print: false  # Uncomment to disable the `avoid_print` rule
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
 

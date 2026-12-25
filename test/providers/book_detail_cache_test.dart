@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
+import 'package:hive_ce/hive_ce.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:zlibx/providers/books_provider.dart';
 import 'package:zlibx/providers/zlibrary_provider.dart';

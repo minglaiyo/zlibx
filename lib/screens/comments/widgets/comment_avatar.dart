@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../utils/cover_cache.dart';
 
@@ -51,7 +51,7 @@ class CommentAvatar extends StatelessWidget {
             // 加载中先铺底色，避免出现刺眼的透明/黑块。
             placeholder: (context, url) =>
                 ColoredBox(color: cs.primaryContainer),
-            errorWidget: (_, __, ___) => Container(
+            errorWidget: (_, _, _) => Container(
               color: cs.primaryContainer,
               alignment: Alignment.center,
               child: Icon(

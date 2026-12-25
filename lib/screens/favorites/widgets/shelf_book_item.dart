@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../models/unified_shelf_item.dart';
@@ -352,8 +352,8 @@ class _ShelfCover extends StatelessWidget {
       fit: BoxFit.cover,
       memCacheWidth: cacheWidth > 0 ? cacheWidth : null,
       fadeInDuration: AppMotion.fast,
-      placeholder: (_, __) => const CoverPlaceholder.static(),
-      errorWidget: (_, __, ___) => const CoverPlaceholder.static(),
+      placeholder: (_, _) => const CoverPlaceholder.static(),
+      errorWidget: (_, _, _) => const CoverPlaceholder.static(),
     );
   }
 }

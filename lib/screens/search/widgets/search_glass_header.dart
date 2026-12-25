@@ -1,9 +1,9 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderObject, RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../models/display_book.dart' show BookSource;
 import '../../../providers/search_suggestions_provider.dart';

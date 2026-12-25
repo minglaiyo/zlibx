@@ -3,8 +3,8 @@
 // fast downloads; with no key, slow download is the only Anna route
 // (LibGen needs no key). The key is never logged and never leaves the
 // device except to the Anna fast-download endpoint.
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../services/external_download.dart';

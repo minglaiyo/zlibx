@@ -1,8 +1,8 @@
 // The cupertino import is REQUIRED on Flutter 3.44 (CupertinoPageTransitionsBuilder
 // is not exported by material there); 3.41.8's analyzer wrongly reports it
 // unused — do not "fix" that warning (CI proved it, see 6787de5 failure).
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 /// Lazily-built but cached ThemeData. Building Material3 ThemeData isn't
@@ -124,7 +124,6 @@ class AppTheme {
     final background = scheme == null ? AppColors.background : cs.surface;
 
     return ThemeData(
-      useMaterial3: true,
       brightness: Brightness.light,
       primaryColor: cs.primary,
       scaffoldBackgroundColor: background,
@@ -228,7 +227,6 @@ class AppTheme {
     final cs = scheme ?? _darkColorScheme;
 
     return ThemeData(
-      useMaterial3: true,
       brightness: Brightness.dark,
       primaryColor: cs.primary,
       scaffoldBackgroundColor: cs.surfaceContainerLowest,

@@ -1,6 +1,6 @@
 // 备份要读写的 box 集合 + peekBackup 的只读结果。
 
-import 'package:hive/hive.dart';
+import 'package:hive_ce/hive_ce.dart';
 
 import '../hive_service.dart';
 

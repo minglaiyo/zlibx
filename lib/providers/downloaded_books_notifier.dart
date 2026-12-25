@@ -129,7 +129,7 @@ class DownloadedBooksNotifier extends Notifier<AsyncValue<List<Book>>> {
         !force &&
         _lastFullLoadAt != null &&
         DateTime.now().difference(_lastFullLoadAt!) < silentRefreshTtl &&
-        stateOrNull?.valueOrNull?.isNotEmpty == true) {
+        stateOrNull?.value?.isNotEmpty == true) {
       return;
     }
     if (silent) _silentRefreshInFlight = true;
@@ -137,7 +137,7 @@ class DownloadedBooksNotifier extends Notifier<AsyncValue<List<Book>>> {
     // 会抛 StateError（见 SavedBooksNotifier 上的注释），`stateOrNull`
     // 在未初始化时返回 null 而不抛，正是 Riverpod 给 build 期读 state
     // 的写法。
-    final hadData = stateOrNull?.valueOrNull != null;
+    final hadData = stateOrNull?.value != null;
     final generation = ++_generation;
     bool isCurrent() => generation == _generation;
     if (!silent) state = const AsyncValue.loading();
@@ -171,7 +171,7 @@ class DownloadedBooksNotifier extends Notifier<AsyncValue<List<Book>>> {
     void paint() {
       if (!isCurrent() || records.isEmpty) return;
       final next = overlay();
-      final current = stateOrNull?.valueOrNull;
+      final current = stateOrNull?.value;
       if (current != null && next.length < current.length) return;
       state = AsyncValue.data(next);
     }
@@ -277,7 +277,7 @@ class DownloadedBooksNotifier extends Notifier<AsyncValue<List<Book>>> {
       // 静默对账失败：已有列表是最后已知的好数据，别用 error 覆盖它。
       // build() 刚把缓存上屏时 state 尚未初始化，调用时算的 hadData
       // 是 false——这里按报错时的 state 再判一次，缓存列表同样受保护。
-      if (silent && (hadData || stateOrNull?.valueOrNull != null)) return;
+      if (silent && (hadData || stateOrNull?.value != null)) return;
       if (!isCurrent()) return;
       state = AsyncValue.error(e, stack);
     } finally {

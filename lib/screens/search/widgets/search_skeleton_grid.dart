@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../theme/app_layout.dart';
 import '../../../widgets/book_card.dart';
@@ -35,7 +35,7 @@ class SearchSkeletonGrid extends StatelessWidget {
                   mainAxisSpacing: 12,
                 ),
           itemCount: 8,
-          itemBuilder: (_, __) {
+          itemBuilder: (_, _) {
             // 骨架用已有的 CoverPlaceholder.shimmer（1500ms 渐变扫过），
             // 不再用静态灰块；布局、数量、尺寸与原来一致。
             return Column(

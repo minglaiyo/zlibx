@@ -18,7 +18,7 @@ final unifiedShelfProvider = Provider<AsyncValue<List<UnifiedShelfItem>>>((
 
   final items = <UnifiedShelfItem>[];
 
-  final zlibData = zlibAsync.valueOrNull;
+  final zlibData = zlibAsync.value;
   if (zlibData != null) {
     items.addAll(zlibData.map((b) => _fromZLib(b)));
   }

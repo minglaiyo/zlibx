@@ -1,8 +1,8 @@
 // Error report list, ported from the Kotlin rewrite
 // (feature/errorreport/ErrorReportsScreen.kt): expandable cards,
 // copy/share/delete per report, copy-all and clear-all on top.
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';

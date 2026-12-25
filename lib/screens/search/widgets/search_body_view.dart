@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart'
     show Article, Book, FullTextHit, fulltextTokenUnavailable;
 

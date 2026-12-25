@@ -318,7 +318,7 @@ fn parse_snippet(card: &ElementRef) -> Vec<FullTextSnippetPart> {
     let mut parts: Vec<FullTextSnippetPart> = Vec::new();
     for node_ref in part.children() {
         let is_em = match node_ref.value() {
-            Node::Element(el) => el.name.local.as_ref() == "em",
+            Node::Element(el) => AsRef::<str>::as_ref(&el.name.local) == "em",
             _ => false,
         };
 

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
@@ -325,7 +325,7 @@ class _LibgenLazyCoverCard extends ConsumerWidget {
     final coverAsync = link.isEmpty
         ? const AsyncValue<String?>.data(null)
         : ref.watch(libgenListCoverProvider(link));
-    final cover = coverAsync.valueOrNull;
+    final cover = coverAsync.value;
     final display = (cover != null && cover.isNotEmpty)
         ? book.copyWithCover(cover)
         : book;

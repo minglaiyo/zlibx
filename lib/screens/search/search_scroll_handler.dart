@@ -2,7 +2,7 @@
 /// screen (P1-4 split of search_screen.dart).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SearchScrollHandler {
   SearchScrollHandler({required this.onLoadMore});

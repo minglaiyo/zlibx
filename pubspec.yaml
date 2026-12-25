@@ -49,17 +49,16 @@ dependencies:
   flutter_cache_manager: ^3.6.0
   # Material You dynamic color (Android 12+): ColorScheme from the wallpaper,
   # falls back to the built-in palette where dynamic color is unavailable.
-  # 停在 1.9.x，不升 2.x：2.0 起改用独立 material_ui 包，其 ColorScheme
-  # 与 package:flutter/material.dart 的 ColorScheme 不是同一类型，
-  # DynamicColorBuilder 的结果喂不进现有 ThemeData（全 app 仍 import
-  # flutter/material.dart）。1.9.0 已带 AGP 9 支持，是兼容上限。
-  dynamic_color: ^1.9.0
+  # material_ui 全量迁移后升 2.x（ColorScheme 同源）。
+  dynamic_color: ^2.1.0
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
   
   # State Management
-  flutter_riverpod: ^2.5.1
+  flutter_riverpod: ^3.5.0
   
   # HTTP & Network
-  dio: ^5.4.3+1
+  dio: ^5.11.1
   crypto: ^3.0.8
   # Send to Kindle (SMTP delivery of downloaded books).
   # NOTE: mailer 6.x requires Dart <3.0.0 and cannot resolve under
@@ -93,8 +92,8 @@ dependencies:
   archive: ^4.8.0
   cryptography: ^2.9.0
   cryptography_flutter: ^2.3.4
-  hive: ^2.2.3
-  hive_flutter: ^1.1.0
+  hive_ce: ^2.26.3
+  hive_ce_flutter: ^2.6.2
   # Credentials (account session, backend token) live here, never in Hive:
   # flutter_secure_storage is backed by Android Keystore / iOS Keychain.
   # ^11.2.0 (not ^9.0.0): v9's Windows impl pins win32 ^5.0.0, which
@@ -138,17 +137,17 @@ dependencies:
   # LAN web service (设置 → Web 服务): QR code for the address, EPUB
   # packing for the TXT reader, GBK / GB18030 decoding for Chinese TXT.
   qr_flutter: ^4.1.0
-  chinese_codec: ^0.1.3
+  chinese_codec: ^0.1.4
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   # Lints
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
   # App Icon Generator
-  flutter_launcher_icons: ^0.14.2
+  flutter_launcher_icons: ^0.14.4
 
 # App Icon Configuration
 flutter_launcher_icons:

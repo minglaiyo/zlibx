@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/services/app_lock_service.dart';
 import 'package:zlibx/widgets/app_lock_overlay.dart';

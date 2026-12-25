@@ -353,7 +353,7 @@ class DownloadNotifier extends _DownloadNotifierBase
         .then((_) => _backfillMissingCovers());
     // Web 快照实时源的书架依赖：收藏增删 / 封面回填也推给运行中的
     // Web 服务（listen 不建立 rebuild 依赖，书架变化不会重建本引擎）。
-    ref.listen(savedBooksProvider, (_, __) {
+    ref.listen(savedBooksProvider, (_, _) {
       WebService.shared.markDownloadChanged();
     });
     return [];
@@ -381,14 +381,14 @@ class DownloadNotifier extends _DownloadNotifierBase
       if (!shelf.isLoading) {
         return WebSnapshot.build(
           tasks: state,
-          saved: shelf.valueOrNull ?? const <Book>[],
+          saved: shelf.value ?? const <Book>[],
         );
       }
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
     return WebSnapshot.build(
       tasks: state,
-      saved: ref.read(savedBooksProvider).valueOrNull ?? const <Book>[],
+      saved: ref.read(savedBooksProvider).value ?? const <Book>[],
     );
   }
 
@@ -396,7 +396,7 @@ class DownloadNotifier extends _DownloadNotifierBase
   /// rules the screen's callback always had. The shelf is read per
   /// request, so a book saved seconds ago resolves immediately.
   Future<WebDownloadRequest> webRequestDownload(int bookId) async {
-    final saved = ref.read(savedBooksProvider).valueOrNull ?? const <Book>[];
+    final saved = ref.read(savedBooksProvider).value ?? const <Book>[];
     Book? book;
     for (final b in saved) {
       if (b.id == bookId) {

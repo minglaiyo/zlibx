@@ -202,7 +202,7 @@ class AuthStorage {
     );
     _accountsWriteChain = run.then<void>(
       (_) {},
-      onError: (Object _, StackTrace __) {},
+      onError: (Object _, StackTrace _) {},
     );
     return run;
   }

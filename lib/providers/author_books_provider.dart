@@ -55,9 +55,13 @@ class AuthorBooksState {
 /// 作者聚合页（方案 F2）：`/author/{名}` 的分页书列表。双通道（Dio
 /// 直取，命中检查墙走 WebView solver）。屏幕 initState 调 [load]，
 /// 滚动到底调 [loadMore]。
-class AuthorBooksNotifier extends FamilyNotifier<AuthorBooksState, String> {
+class AuthorBooksNotifier extends Notifier<AuthorBooksState> {
+  AuthorBooksNotifier(this.arg);
+
+  final String arg;
+
   @override
-  AuthorBooksState build(String arg) => const AuthorBooksState();
+  AuthorBooksState build() => const AuthorBooksState();
 
   AuthorRepository get _repository =>
       AuthorRepository(ref.read(zlibraryApiProvider));

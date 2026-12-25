@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
@@ -238,8 +238,8 @@ class _HeroBackdrop extends StatelessWidget {
         fit: BoxFit.cover,
         memCacheWidth: 200,
         memCacheHeight: 200,
-        placeholder: (_, __) => fallback,
-        errorWidget: (_, __, ___) => fallback,
+        placeholder: (_, _) => fallback,
+        errorWidget: (_, _, _) => fallback,
       ),
     );
   }
@@ -298,8 +298,8 @@ class _CoverStack extends StatelessWidget {
                       fit: BoxFit.cover,
                       memCacheWidth: coverCacheWidth(78, context),
                       memCacheHeight: coverCacheHeight(108, context),
-                      placeholder: (_, __) => const SizedBox.shrink(),
-                      errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                      placeholder: (_, _) => const SizedBox.shrink(),
+                      errorWidget: (_, _, _) => const SizedBox.shrink(),
                     ),
             ),
           ),
@@ -401,8 +401,8 @@ class _RoundAvatar extends StatelessWidget {
                   cacheManager: coverCacheManager,
                   fit: BoxFit.cover,
                   memCacheWidth: coverCacheWidth(24, context),
-                  placeholder: (_, __) => const SizedBox.shrink(),
-                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                  placeholder: (_, _) => const SizedBox.shrink(),
+                  errorWidget: (_, _, _) => const SizedBox.shrink(),
                 ),
         ),
       ),

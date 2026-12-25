@@ -89,7 +89,7 @@ final slumZlibrarySitesProvider = FutureProvider<List<SlumSite>>((ref) async {
 /// every consumer that watches this provider (picker, line label,
 /// network section, speed test) follows it.
 final domainListProvider = Provider<List<String>>((ref) {
-  final slumSites = ref.watch(slumZlibrarySitesProvider).valueOrNull;
+  final slumSites = ref.watch(slumZlibrarySitesProvider).value;
   final seen = <String>{};
   final merged = <String>[];
   if (slumSites != null && slumSites.isNotEmpty) {
@@ -110,7 +110,7 @@ final domainListProvider = Provider<List<String>>((ref) {
 /// greys these out. Empty while SLUM data is loading or unavailable —
 /// an unknown line is never treated as down.
 final domainDownHostsProvider = Provider<Set<String>>((ref) {
-  final slumSites = ref.watch(slumZlibrarySitesProvider).valueOrNull;
+  final slumSites = ref.watch(slumZlibrarySitesProvider).value;
   if (slumSites == null) return const {};
   return {
     for (final site in slumSites)

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 import '../../constants/search_filters.dart';
@@ -265,7 +265,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     // available; while loading (or when the fetch failed) the
     // hardcoded tables are the UI.
     final filterOptions =
-        ref.watch(searchFilterOptionsProvider).valueOrNull ??
+        ref.watch(searchFilterOptionsProvider).value ??
         SearchFilterOptions.local();
     final languageNames = languageDisplayNamesFor(
       filterOptions.languages,

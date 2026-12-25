@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../providers/book_details_provider.dart';
@@ -34,7 +34,7 @@ class RelatedBooklistsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final extrasAsync = ref.watch(bookDetailExtrasProvider(href));
-    final lists = bookDetailRelatedBooklists(extrasAsync.valueOrNull);
+    final lists = bookDetailRelatedBooklists(extrasAsync.value);
 
     final Widget body;
     if (lists.isNotEmpty) {
@@ -59,7 +59,7 @@ class RelatedBooklistsScreen extends ConsumerWidget {
     } else {
       // 有值但空表 = 书页上确实没有关联书单；value 为 null = 抓取
       // 失败/超时（连过期缓存都没有）。各给一句实话，失败态留重试。
-      final failed = extrasAsync.valueOrNull == null;
+      final failed = extrasAsync.value == null;
       body = Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

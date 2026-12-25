@@ -23,8 +23,11 @@ export 'booklist_detail_state.dart';
 /// first page into the document; its JSON endpoint only serves page 2
 /// and up, numeric id — asking it for page 1 answers "Requested page not
 /// found"). Page 2+ comes from `getBooklistBooks`.
-class BooklistDetailController
-    extends AutoDisposeFamilyNotifier<BooklistDetailState, BooklistDetailArgs> {
+class BooklistDetailController extends Notifier<BooklistDetailState> {
+  BooklistDetailController(this.arg);
+
+  final BooklistDetailArgs arg;
+
   /// Books inside this list, with the id sets that keep them
   /// consistent (see [BooklistDetailBookSet]). All collection
   /// mutations go through the set; the controller only reads
@@ -60,7 +63,7 @@ class BooklistDetailController
   String get _accountId => ref.read(authProvider).user?.id ?? 'signed-out';
 
   @override
-  BooklistDetailState build(BooklistDetailArgs arg) {
+  BooklistDetailState build() {
     _repository = BooklistRepository(ref.read(zlibraryApiProvider));
     _tracker.markAlive();
     ref.onDispose(_tracker.dispose);

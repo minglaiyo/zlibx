@@ -33,7 +33,7 @@ class SearchEmptyQueryView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final trendingAsync = ref.watch(trendingBooksProvider);
     final trendingBooks =
-        (trendingAsync.valueOrNull ?? const <TrendingBookData>[])
+        (trendingAsync.value ?? const <TrendingBookData>[])
             .where((book) => book.title?.trim().isNotEmpty ?? false)
             .toList();
     if (recentSearches.isEmpty && trendingBooks.isEmpty) {

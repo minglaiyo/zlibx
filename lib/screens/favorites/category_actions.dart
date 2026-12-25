@@ -287,7 +287,7 @@ class ShelfCategoryActions {
     final categories = _host.ref.read(shelfCategoriesProvider);
     final collection = _host.ref.read(localCollectionProvider.notifier);
     final favorites =
-        _host.ref.read(savedBooksProvider).valueOrNull ?? const <Book>[];
+        _host.ref.read(savedBooksProvider).value ?? const <Book>[];
     final json = jsonEncode({
       'version': 1,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),

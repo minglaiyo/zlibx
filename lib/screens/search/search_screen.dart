@@ -265,7 +265,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     // available; while loading (or when the fetch failed) the
     // hardcoded tables are the UI.
     final filterOptions =
-        ref.watch(searchFilterOptionsProvider).valueOrNull ??
+        ref.watch(searchFilterOptionsProvider).value ??
         SearchFilterOptions.local();
     final languageNames = languageDisplayNamesFor(
       filterOptions.languages,

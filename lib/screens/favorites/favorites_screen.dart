@@ -80,7 +80,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     final categories = ref.watch(shelfCategoriesProvider);
     final hasSourceError = _sourceError(library);
 
-    final allItems = shelf.valueOrNull ?? <UnifiedShelfItem>[];
+    final allItems = shelf.value ?? <UnifiedShelfItem>[];
     final visible = _filteredItems(allItems, categories);
     // Index built once per build so every item is an O(1) lookup
     // instead of a linear scan over all categories. Download state is

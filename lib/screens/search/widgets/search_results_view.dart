@@ -325,7 +325,7 @@ class _LibgenLazyCoverCard extends ConsumerWidget {
     final coverAsync = link.isEmpty
         ? const AsyncValue<String?>.data(null)
         : ref.watch(libgenListCoverProvider(link));
-    final cover = coverAsync.valueOrNull;
+    final cover = coverAsync.value;
     final display = (cover != null && cover.isNotEmpty)
         ? book.copyWithCover(cover)
         : book;

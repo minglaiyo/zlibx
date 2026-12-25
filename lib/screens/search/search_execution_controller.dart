@@ -228,7 +228,7 @@ class SearchExecutionController extends ChangeNotifier {
     if (_disposed) return;
     final locale = Localizations.localeOf(context).languageCode;
     final filterOptions =
-        _ref.read(searchFilterOptionsProvider).valueOrNull ??
+        _ref.read(searchFilterOptionsProvider).value ??
         SearchFilterOptions.local();
     // 文章模式（v2）与全文一样带语言/格式筛选：`/s/` 表单的筛选参数
     // 名已站点验证（languages[]/extensions[]），不再隐藏这两行。
@@ -324,7 +324,7 @@ class SearchExecutionController extends ChangeNotifier {
     // when available; while loading (or when the fetch failed) the
     // hardcoded tables are the request.
     final filterOptions =
-        _ref.read(searchFilterOptionsProvider).valueOrNull ??
+        _ref.read(searchFilterOptionsProvider).value ??
         SearchFilterOptions.local();
     final languageApiValues = filterOptions.languageApiValues;
     final extensionApiValues = filterOptions.extensions;

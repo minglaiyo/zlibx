@@ -41,7 +41,7 @@ class SavedBooksNotifier extends Notifier<AsyncValue<List<Book>>> {
     // 夭折、provider 永远卡在 loading——冷启动图书馆无限转圈就是
     // 这么来的。`stateOrNull` 在未初始化时返回 null 而不抛，正是
     // Riverpod 给 build 期读 state 的写法；初始化之后和 `state` 等价。
-    final hadData = stateOrNull?.valueOrNull != null;
+    final hadData = stateOrNull?.value != null;
     if (!silent) state = const AsyncValue.loading();
 
     try {
@@ -84,7 +84,7 @@ class SavedBooksNotifier extends Notifier<AsyncValue<List<Book>>> {
   /// 本地乐观更新：当前列表已有数据时才改 state；尚无数据（首屏还
   /// 在加载）时返回 false，调用方改走全量 [loadSavedBooks]。
   bool _optimisticAdd(Book book) {
-    final current = state.valueOrNull;
+    final current = state.value;
     if (current == null) return false;
     if (current.any((b) => b.id == book.id)) return true;
     // 服务端列表是新收藏在前，乐观插入放队首，后台对账再纠正顺序。
@@ -93,7 +93,7 @@ class SavedBooksNotifier extends Notifier<AsyncValue<List<Book>>> {
   }
 
   bool _optimisticRemove(String bookId) {
-    final current = state.valueOrNull;
+    final current = state.value;
     if (current == null) return false;
     if (!current.any((b) => b.id.toString() == bookId)) return true;
     state = AsyncValue.data(

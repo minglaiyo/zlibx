@@ -47,7 +47,9 @@ void main() async {
   warmCaches();
   registerChallengeSolverFallback(rootNavigatorKey);
 
-  runApp(const ProviderScope(child: MyApp()));
+  // riverpod 3 默认失败自动重试 10 次：对死镜像会连打、与域名故障
+  // 转移叠加，关掉保 2.x 语义（失败即报错，换线逻辑自己处理）。
+  runApp(ProviderScope(retry: (_, _) => null, child: const MyApp()));
 }
 
 class MyApp extends ConsumerStatefulWidget {

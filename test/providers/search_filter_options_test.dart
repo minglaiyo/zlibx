@@ -110,7 +110,7 @@ void main() {
       expect(options.languages.containsKey('klingon'), isTrue);
       expect(options.extensions.containsKey('cbz'), isTrue);
       // A second read reuses the provider's cached value: no refetch.
-      final again = container.read(searchFilterOptionsProvider).valueOrNull;
+      final again = container.read(searchFilterOptionsProvider).value;
       expect(again, isNotNull);
       expect(api.languagesCalls, 1);
       expect(api.extensionsCalls, 1);

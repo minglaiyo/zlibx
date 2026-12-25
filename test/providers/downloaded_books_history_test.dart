@@ -219,7 +219,7 @@ void main() {
     container.read(downloadedBooksProvider);
     await _settle();
 
-    final books = container.read(downloadedBooksProvider).valueOrNull!;
+    final books = container.read(downloadedBooksProvider).value!;
     // dstats 的 3 条记录都在（同 id 的两条不合并），顺序 = 服务端顺序。
     expect(books.map((b) => b.downloadedAt).toList(), [
       DateTime(2026, 11, 11, 21, 2),
@@ -258,7 +258,7 @@ void main() {
     container.read(downloadedBooksProvider);
     await _settle();
 
-    final books = container.read(downloadedBooksProvider).valueOrNull!;
+    final books = container.read(downloadedBooksProvider).value!;
     expect(books.length, 2);
     // 第 2 页整页都是已见记录 → 终止。窗口化预取会把窗口内的第 3/4
     // 页 speculative 抓掉（结果丢弃），但不消费它们之后的页。
@@ -278,8 +278,8 @@ void main() {
     await _settle();
 
     final state = container.read(downloadedBooksProvider);
-    expect(state.valueOrNull?.length, 1);
-    expect(state.valueOrNull!.first.author, isNull);
+    expect(state.value?.length, 1);
+    expect(state.value!.first.author, isNull);
   });
 
   test('dstats 失败才是真失败：报 error（eapi 成功也救不了）', () async {
@@ -309,7 +309,7 @@ void main() {
 
     container.read(downloadedBooksProvider);
     await _settle();
-    expect(container.read(downloadedBooksProvider).valueOrNull?.length, 1);
+    expect(container.read(downloadedBooksProvider).value?.length, 1);
 
     // 另一台设备刚下了一本书：服务端 dstats 变长，页面打开 / 下拉触发
     // 的 silent 对账把它补进来（新记录在前）。force: true——两次对账
@@ -322,7 +322,7 @@ void main() {
         .read(downloadedBooksProvider.notifier)
         .loadDownloadedBooks(silent: true, force: true);
     expect(
-      container.read(downloadedBooksProvider).valueOrNull!.map((b) => b.id),
+      container.read(downloadedBooksProvider).value!.map((b) => b.id),
       [2, 1],
     );
 
@@ -332,7 +332,7 @@ void main() {
         .read(downloadedBooksProvider.notifier)
         .loadDownloadedBooks(silent: true, force: true);
     final state = container.read(downloadedBooksProvider);
-    expect(state.valueOrNull!.map((b) => b.id), [2, 1]);
+    expect(state.value!.map((b) => b.id), [2, 1]);
   });
 
   test('静默对账进行中时，第二次静默调用直接返回，不重复拉页', () async {
@@ -363,7 +363,7 @@ void main() {
     await first;
     await second;
     await _settle();
-    expect(container.read(downloadedBooksProvider).valueOrNull?.length, 1);
+    expect(container.read(downloadedBooksProvider).value?.length, 1);
   });
 
   test('首次拉取失败：报 error（可重试），不假装成空历史', () async {
@@ -437,7 +437,7 @@ void main() {
     container.read(downloadedBooksProvider);
     await _settle();
 
-    final books = container.read(downloadedBooksProvider).valueOrNull!;
+    final books = container.read(downloadedBooksProvider).value!;
     expect(books.length, 1);
     expect(books.first.id, 23787383);
     expect(books.first.title, '书甲');
@@ -506,7 +506,7 @@ void main() {
     container.read(downloadedBooksProvider);
     await _settle();
 
-    final books = container.read(downloadedBooksProvider).valueOrNull!;
+    final books = container.read(downloadedBooksProvider).value!;
     // 封面/作者来自缓存播种——第一页上屏就带，不等任何 eapi 请求。
     expect(books[0].author, '作者甲');
     expect(books[0].cover, 'https://cover.example/7.jpg');
@@ -539,7 +539,7 @@ void main() {
     container.read(downloadedBooksProvider);
     await _settle();
 
-    final books = container.read(downloadedBooksProvider).valueOrNull!;
+    final books = container.read(downloadedBooksProvider).value!;
     // id 7 来自缓存；8 由 eapi 第 1 页补上；9 在 eapi 里没有记录，
     // 元数据缺失但不丢行。
     expect(books[0].author, '作者甲');

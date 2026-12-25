@@ -24,8 +24,8 @@ DownloadTask _task(String id, String title) => DownloadTask(
   fileSize: 1024,
 );
 
-Widget app(List<Override> overrides) => ProviderScope(
-  overrides: overrides,
+Widget app(List<dynamic> overrides) => ProviderScope(
+  overrides: [...overrides],
   child: MaterialApp(
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -63,7 +63,7 @@ void main() {
     await hiveDir!.delete(recursive: true);
   });
 
-  List<Override> overrides() => [
+  List<dynamic> overrides() => [
     downloadListStructureProvider.overrideWithValue(
       DownloadListStructure(
         ongoingIds: [],

@@ -131,7 +131,7 @@ class _SignedInAuthNotifier extends AuthNotifier {
 }
 
 ProviderContainer _container({
-  List<Override> overrides = const [],
+  List<dynamic> overrides = const [],
 }) {
   final container = ProviderContainer(overrides: [
     authProvider.overrideWith(_SignedInAuthNotifier.new),

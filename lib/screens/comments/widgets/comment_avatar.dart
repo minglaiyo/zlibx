@@ -51,7 +51,7 @@ class CommentAvatar extends StatelessWidget {
             // 加载中先铺底色，避免出现刺眼的透明/黑块。
             placeholder: (context, url) =>
                 ColoredBox(color: cs.primaryContainer),
-            errorWidget: (_, __, ___) => Container(
+            errorWidget: (_, _, _) => Container(
               color: cs.primaryContainer,
               alignment: Alignment.center,
               child: Icon(

@@ -40,6 +40,7 @@ analyzer:
     # the whole codebase compiles clean under both — findings fixed at
     # promotion time, so new violations block `flutter analyze`.
     strict-casts: true
+    strict-inference: true
     strict-raw-types: true
 
 linter:

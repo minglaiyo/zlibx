@@ -10,7 +10,7 @@ Widget app(
   Widget child, {
   bool disableAnimations = false,
 }) => MaterialApp(
-  theme: ThemeData(useMaterial3: true),
+  theme: ThemeData(),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(
       context,

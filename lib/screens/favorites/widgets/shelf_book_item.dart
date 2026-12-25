@@ -352,8 +352,8 @@ class _ShelfCover extends StatelessWidget {
       fit: BoxFit.cover,
       memCacheWidth: cacheWidth > 0 ? cacheWidth : null,
       fadeInDuration: AppMotion.fast,
-      placeholder: (_, __) => const CoverPlaceholder.static(),
-      errorWidget: (_, __, ___) => const CoverPlaceholder.static(),
+      placeholder: (_, _) => const CoverPlaceholder.static(),
+      errorWidget: (_, _, _) => const CoverPlaceholder.static(),
     );
   }
 }

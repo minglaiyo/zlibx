@@ -51,7 +51,7 @@ class ShelfBookSliver extends StatelessWidget {
       sliver: isListView
           ? SliverList.separated(
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (_, index) => _tile(items[index]),
             )
           : SliverGrid.builder(

@@ -31,7 +31,7 @@ class StorageWriteQueue {
   ) {
     final previous = _writeChains[key];
     final run = (previous ?? Future<void>.value()).then((_) => work());
-    _writeChains[key] = run.then<void>((_) {}).catchError((_, __) {});
+    _writeChains[key] = run.then<void>((_) {}).catchError((_, _) {});
     return run;
   }
 }

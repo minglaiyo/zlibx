@@ -124,7 +124,6 @@ class AppTheme {
     final background = scheme == null ? AppColors.background : cs.surface;
 
     return ThemeData(
-      useMaterial3: true,
       brightness: Brightness.light,
       primaryColor: cs.primary,
       scaffoldBackgroundColor: background,
@@ -228,7 +227,6 @@ class AppTheme {
     final cs = scheme ?? _darkColorScheme;
 
     return ThemeData(
-      useMaterial3: true,
       brightness: Brightness.dark,
       primaryColor: cs.primary,
       scaffoldBackgroundColor: cs.surfaceContainerLowest,

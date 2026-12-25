@@ -48,7 +48,7 @@ class DownloadList extends StatelessWidget {
       return ListView.separated(
         padding: padding,
         itemCount: taskIds.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (_, index) => MotionEntrance(
           index: index,
           child: DownloadItem(id: taskIds[index]),

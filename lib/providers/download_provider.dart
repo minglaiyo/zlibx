@@ -353,7 +353,7 @@ class DownloadNotifier extends _DownloadNotifierBase
         .then((_) => _backfillMissingCovers());
     // Web 快照实时源的书架依赖：收藏增删 / 封面回填也推给运行中的
     // Web 服务（listen 不建立 rebuild 依赖，书架变化不会重建本引擎）。
-    ref.listen(savedBooksProvider, (_, __) {
+    ref.listen(savedBooksProvider, (_, _) {
       WebService.shared.markDownloadChanged();
     });
     return [];

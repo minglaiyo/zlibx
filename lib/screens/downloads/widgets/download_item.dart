@@ -93,7 +93,7 @@ class DownloadItem extends ConsumerWidget {
                             // Same placeholder the shelf and search
                             // grids use: one no-cover visual everywhere
                             // (external-source thumbnails die often).
-                            errorWidget: (_, __, ___) =>
+                            errorWidget: (_, _, _) =>
                                 const CoverPlaceholder.static(),
                           )
                         : const CoverPlaceholder.static(),

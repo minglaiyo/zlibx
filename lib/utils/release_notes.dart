@@ -82,7 +82,7 @@ String _stripInline(String text) {
   );
   // `代码` → 代码；**加粗** / __加粗__ → 加粗；*斜体* / _斜体_ → 斜体。
   out = out.replaceAll('`', '');
-  out = out.replaceAll('**', '').replaceAll('__', '');
+  out = out.replaceAll('**', '').replaceAll('_', '');
   out = out.replaceAllMapped(
     RegExp(r'(^|\s)\*([^*]+)\*(?=\s|$)'),
     (m) => '${m.group(1)}${m.group(2)}',

@@ -264,7 +264,7 @@ class _MyCommentsScreenState extends ConsumerState<MyCommentsScreen> {
         child: ListView.separated(
           padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
           itemCount: _comments.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final comment = _comments[index];
             final userName = ref.read(authProvider).user?.name ?? '';

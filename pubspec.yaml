@@ -56,6 +56,9 @@ dependencies:
   
   # State Management
   flutter_riverpod: ^3.5.0
+  # riverpod 3 起 flutter_riverpod 不再导出 Override 类型，测试里
+  # List<Override> 需要直接依赖 riverpod 本体（版本与 flutter_riverpod 对齐）。
+  riverpod: ^3.5.0
   
   # HTTP & Network
   dio: ^5.11.1

@@ -30,7 +30,7 @@ class RecommendedBooklistsState {
 }
 
 class RecommendedBooklistsController
-    extends AutoDisposeNotifier<RecommendedBooklistsState> {
+    extends Notifier<RecommendedBooklistsState> {
   bool _alive = true;
 
   @override

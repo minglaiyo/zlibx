@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
-import 'package:riverpod/riverpod.dart' show Override;
 import 'package:zlibx/providers/article_search_provider.dart';
 import 'package:zlibx/providers/auth_provider.dart';
 import 'package:zlibx/providers/fulltext_search_provider.dart';

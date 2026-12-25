@@ -297,7 +297,7 @@ fn nearest_ancestor_a_href(cover: &ElementRef) -> Option<String> {
     loop {
         node = node.parent()?;
         if let Node::Element(el) = node.value() {
-            if el.name.local.as_ref() == "a" {
+            if AsRef::<str>::as_ref(&el.name.local) == "a" {
                 return ElementRef::wrap(node).and_then(|e| e.attr("href").map(|s| s.to_string()));
             }
         }

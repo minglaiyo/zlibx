@@ -103,7 +103,7 @@ pub(crate) fn visible_text(element: Option<&ElementRef>) -> String {
     fn collect(node: ego_tree::NodeRef<'_, Node>, out: &mut String) {
         match node.value() {
             Node::Element(e) => {
-                let local = e.name.local.as_ref();
+                let local = AsRef::<str>::as_ref(&e.name.local);
                 if local == "script" || local == "style" {
                     return; // skip subtree
                 }
@@ -269,7 +269,7 @@ pub(crate) fn parse_search_results(
                         None => break,
                     }
                     match node.value() {
-                        Node::Element(e) if e.name.local.as_ref() == "div" => {
+                        Node::Element(e) if AsRef::<str>::as_ref(&e.name.local) == "div" => {
                             if seen.insert(node.id()) {
                                 if let Some(el) = ElementRef::wrap(node) {
                                     found.push(el);

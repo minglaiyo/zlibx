@@ -1,8 +1,8 @@
 // 首页推荐的独立设置区块。随机推荐是内容/推荐行为，不是外观，
 // 所以单独占一个区块（SectionHeader + 单开关卡片），不塞进外观
 // 底部弹层——外观弹层只留主题/模糊/导航条/布局这类观感开关。
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/settings_provider.dart';

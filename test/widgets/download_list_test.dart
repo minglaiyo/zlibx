@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
+import 'package:riverpod/riverpod.dart' show Override;
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/providers/download_provider.dart';
 import 'package:zlibx/screens/downloads/widgets/download_list.dart';
@@ -21,10 +22,10 @@ DownloadTask _task(String id, String title) => DownloadTask(
 
 Widget _app({
   required DownloadList list,
-  List<dynamic> overrides = const [],
+  List<Override> overrides = const [],
 }) {
   return ProviderScope(
-    overrides: [...overrides],
+    overrides: overrides,
     child: MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

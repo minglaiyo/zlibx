@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
-import 'package:riverpod/riverpod.dart' show Override;
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/providers/download_provider.dart';
 import 'package:zlibx/screens/downloads/local_downloads_screen.dart';

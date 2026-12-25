@@ -21,7 +21,7 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "com.minglaiyo.zlibx"
     compileSdk = 37
-    ndkVersion = "28.2.13676358"
+    ndkVersion = "30.0.16248370"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

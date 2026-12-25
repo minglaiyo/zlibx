@@ -19,9 +19,12 @@ DownloadTask _task(String id, String title) => DownloadTask(
   fileSize: 1024,
 );
 
-Widget _app({required DownloadList list, List<Override> overrides = const []}) {
+Widget _app({
+  required DownloadList list,
+  List<dynamic> overrides = const [],
+}) {
   return ProviderScope(
-    overrides: overrides,
+    overrides: [...overrides],
     child: MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

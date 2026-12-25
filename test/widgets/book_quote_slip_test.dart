@@ -1,8 +1,8 @@
 // 书语诗签彩蛋：数据池完整性、诗签渲染、换一张不重复。
 // 连点版本号的触发线（settings_screen 的 5 次计数）是 10 行纯
 // UI 接线，由真机验证覆盖，这里不重复。
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/widgets/book_quote_slip.dart';
 

@@ -56,14 +56,14 @@ class _CountingExternalSearchNotifier extends ExternalSearchNotifier {
 }
 
 class _CountingAuthorBooksNotifier extends AuthorBooksNotifier {
-  _CountingAuthorBooksNotifier(this.onBuild);
+  _CountingAuthorBooksNotifier(super.arg, this.onBuild);
 
   final void Function() onBuild;
 
   @override
-  AuthorBooksState build(String arg) {
+  AuthorBooksState build() {
     onBuild();
-    return super.build(arg);
+    return super.build();
   }
 }
 
@@ -88,8 +88,8 @@ void main() {
         externalSearchProvider.overrideWith(
           () => _CountingExternalSearchNotifier(() => count('external')),
         ),
-        authorBooksProvider.overrideWith(
-          () => _CountingAuthorBooksNotifier(() => count('author')),
+        authorBooksProvider.overrideWith2(
+          (arg) => _CountingAuthorBooksNotifier(arg, () => count('author')),
         ),
       ],
     );

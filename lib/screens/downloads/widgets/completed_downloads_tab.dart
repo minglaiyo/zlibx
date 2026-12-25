@@ -3,8 +3,8 @@
 /// date-grouped list.
 library;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/shelf_categories_provider.dart';

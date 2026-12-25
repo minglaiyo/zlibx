@@ -30,7 +30,7 @@ import 'zlibrary_provider.dart';
 /// the browser-check wall the same page is fetched via the WebView
 /// solver. Fetching, parsing, the page cache and invalidation live in
 /// [BooklistRepository]; this controller keeps the state machine.
-class BooklistsController extends AutoDisposeNotifier<BooklistsState> {
+class BooklistsController extends Notifier<BooklistsState> {
   static const int _pageSize = 10;
 
   /// Load-generation guard (see [GenerationTracker]): bumped by every

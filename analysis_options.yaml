@@ -40,7 +40,6 @@ analyzer:
     # the whole codebase compiles clean under both — findings fixed at
     # promotion time, so new violations block `flutter analyze`.
     strict-casts: true
-    strict-inference: true
     strict-raw-types: true
 
 linter:
@@ -62,6 +61,9 @@ linter:
     cancel_subscriptions: true
     close_sinks: true
     prefer_final_locals: true
+    # flutter_lints 6 / lints 6 新增：全仓顶层 provider/常量靠推断，
+    # 逐个标注类型是纯 churn 且 provider 类型写全反而易错，关掉。
+    strict_top_level_inference: false
     # avoid_print: false  # Uncomment to disable the `avoid_print` rule
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
 

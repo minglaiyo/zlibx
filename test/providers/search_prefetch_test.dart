@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
+import 'package:riverpod/riverpod.dart' show Override;
 import 'package:zlibx/providers/article_search_provider.dart';
 import 'package:zlibx/providers/auth_provider.dart';
 import 'package:zlibx/providers/fulltext_search_provider.dart';
@@ -165,7 +166,7 @@ class _SignedInAuthNotifier extends AuthNotifier {
 }
 
 ProviderContainer _container({
-  List<dynamic> overrides = const [],
+  List<Override> overrides = const [],
 }) {
   final container = ProviderContainer(overrides: [
     authProvider.overrideWith(_SignedInAuthNotifier.new),

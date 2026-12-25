@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 从 search_screen 抽出的零状态段：小节标题行（图标 + 标题 + 可选
 /// 尾随控件）。近期搜索小节使用。

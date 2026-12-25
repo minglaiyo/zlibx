@@ -49,11 +49,10 @@ dependencies:
   flutter_cache_manager: ^3.6.0
   # Material You dynamic color (Android 12+): ColorScheme from the wallpaper,
   # falls back to the built-in palette where dynamic color is unavailable.
-  # 停在 1.9.x，不升 2.x：2.0 起改用独立 material_ui 包，其 ColorScheme
-  # 与 package:flutter/material.dart 的 ColorScheme 不是同一类型，
-  # DynamicColorBuilder 的结果喂不进现有 ThemeData（全 app 仍 import
-  # flutter/material.dart）。1.9.0 已带 AGP 9 支持，是兼容上限。
-  dynamic_color: ^1.9.0
+  # material_ui 全量迁移后升 2.x（ColorScheme 同源）。
+  dynamic_color: ^2.1.0
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
   
   # State Management
   flutter_riverpod: ^3.5.0

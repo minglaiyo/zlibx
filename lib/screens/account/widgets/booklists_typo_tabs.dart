@@ -4,7 +4,7 @@
 /// capsule segmented control (visual draft 1).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../providers/booklists_provider.dart';
 import '../../../theme/app_metrics.dart';

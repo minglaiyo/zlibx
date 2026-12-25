@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 书架统一的胶囊筛选 chip；[dense] 用于次级（分类）筛选行。
 class ShelfChip extends StatelessWidget {

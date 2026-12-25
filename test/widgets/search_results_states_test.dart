@@ -5,7 +5,7 @@
 // showResults/isQueryEmpty/hasSearched/isLoading/loginRequired/
 // error 的顺序走)。这里按真实分支测 SearchBodyView,结果态则走
 // showResults=true 那条路进 SearchResultsView,不断言它没有的状态。
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/models/display_book.dart';

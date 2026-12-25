@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// iOS-style section header with a tinted icon + small all-caps title.
 /// Used at the top of each grouped Card in the settings page so readers can

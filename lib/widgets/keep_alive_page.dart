@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps a [PageView] page alive across tab switches so its scroll
 /// position survives. The mixin must live on the widget directly under

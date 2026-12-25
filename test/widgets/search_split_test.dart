@@ -2,7 +2,7 @@
 // (extracted from search_screen.dart). Both are plain Dart classes
 // with no widget tree: the store's de-dup/limit rules and the
 // handler's fold/load-more decisions are pinned here.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zlibx/screens/search/recent_searches_store.dart';
 import 'package:zlibx/screens/search/search_scroll_handler.dart';

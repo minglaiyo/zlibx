@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/display_book.dart';
 
 /// 纯封面书架：完整封面、小圆角和很薄的背景留白。

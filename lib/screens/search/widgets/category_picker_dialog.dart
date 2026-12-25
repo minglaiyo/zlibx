@@ -1,7 +1,7 @@
 // 分类树选择弹窗（841 项目录，本地化名 + 本地搜索）——从
 // search_filter_dialog.dart 拆出（审查批可维护性发现 12）：与分页筛选
 // 弹窗无关，消费方是搜索空态与首页快捷入口。纯剪切迁移。
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/book_categories.dart';
 import '../../../l10n/generated/app_localizations.dart';

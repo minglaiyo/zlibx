@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../theme/app_metrics.dart';
 
 /// Flat, bordered card used as the visual container for every settings group.

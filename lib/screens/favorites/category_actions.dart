@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -287,7 +287,7 @@ class ShelfCategoryActions {
     final categories = _host.ref.read(shelfCategoriesProvider);
     final collection = _host.ref.read(localCollectionProvider.notifier);
     final favorites =
-        _host.ref.read(savedBooksProvider).valueOrNull ?? const <Book>[];
+        _host.ref.read(savedBooksProvider).value ?? const <Book>[];
     final json = jsonEncode({
       'version': 1,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),

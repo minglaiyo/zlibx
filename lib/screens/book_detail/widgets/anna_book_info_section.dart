@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../constants/search_filters.dart';
 import '../../../core/book_description.dart';

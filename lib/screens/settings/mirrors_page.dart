@@ -10,7 +10,7 @@
 // The app bar uses zlibx's GradientAppBar like the other settings
 // screens, and every user-facing string goes through AppLocalizations.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/utils/diagnostics.dart';
 
 import '../../l10n/generated/app_localizations.dart';

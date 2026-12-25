@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
+import 'package:hive_ce/hive_ce.dart';
 import 'package:zlibx/models/display_book.dart';
 import 'package:zlibx/models/unified_shelf_item.dart';
 import 'package:zlibx/providers/shelf_categories_provider.dart';

@@ -5,7 +5,7 @@
 // the Kotlin store (60s / 80 reports / 30 days).
 import 'dart:convert';
 
-import 'package:hive/hive.dart';
+import 'package:hive_ce/hive_ce.dart';
 
 import 'error_report_models.dart';
 

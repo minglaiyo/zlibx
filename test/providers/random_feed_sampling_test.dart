@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
+import 'package:hive_ce/hive_ce.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:zlibx/l10n/book_categories.dart';
 import 'package:zlibx/models/display_book.dart';

@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/utils/diagnostics.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -264,7 +264,7 @@ class _MyCommentsScreenState extends ConsumerState<MyCommentsScreen> {
         child: ListView.separated(
           padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
           itemCount: _comments.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final comment = _comments[index];
             final userName = ref.read(authProvider).user?.name ?? '';

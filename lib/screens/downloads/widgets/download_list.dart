@@ -3,7 +3,7 @@
 /// list (completed tab: today / yesterday / this week / earlier).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../utils/date_text.dart';
@@ -48,7 +48,7 @@ class DownloadList extends StatelessWidget {
       return ListView.separated(
         padding: padding,
         itemCount: taskIds.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (_, index) => MotionEntrance(
           index: index,
           child: DownloadItem(id: taskIds[index]),

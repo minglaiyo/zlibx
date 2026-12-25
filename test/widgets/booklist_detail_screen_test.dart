@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/providers/booklist_detail_provider.dart';
@@ -12,7 +12,8 @@ import 'package:zlibx/widgets/loading_widget.dart';
 /// 排序行、封面网格必须全部渲染且不抛——新布局从没在真机截图核对
 /// 过之前,这条测试就是它的开机自检。
 class _FakeDetailController extends BooklistDetailController {
-  _FakeDetailController(this._state);
+  _FakeDetailController(this._state)
+    : super(BooklistDetailArgs(booklist: _booklist()));
 
   final BooklistDetailState _state;
 
@@ -24,7 +25,7 @@ class _FakeDetailController extends BooklistDetailController {
   int loadMoreCalls = 0;
 
   @override
-  BooklistDetailState build(BooklistDetailArgs arg) => _state;
+  BooklistDetailState build() => _state;
 
   @override
   Future<void> loadFirst() async {
@@ -77,9 +78,10 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        // Notifier family 的 override 是零参构造;build(arg) 自己收参。
-        booklistDetailControllerProvider.overrideWith(
-          () => controller,
+        // riverpod 3 family overrideWith2 回调收 arg;fake 忽略它,
+        // 用预置 controller（arg 已在构造时给）。
+        booklistDetailControllerProvider.overrideWith2(
+          (_) => controller,
         ),
       ],
       child: MaterialApp(

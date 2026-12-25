@@ -2,8 +2,8 @@
 // booklists_screen.dart's `_page`) renders the loading skeleton, the
 // logged-out and error states, and the ready list. Pumped directly
 // with plain params — no providers involved.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/providers/booklists_provider.dart';

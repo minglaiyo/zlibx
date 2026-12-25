@@ -9,7 +9,7 @@ import 'package:zlibx/providers/zlibrary_provider.dart';
 /// [SavedBooksNotifier] 冷启动回归测试。
 ///
 /// 根因（2026-11-09，今晚那批 §6(6) 引入）：`loadSavedBooks` 开头的
-/// `state.valueOrNull` 在 `build()` 同步触发的路径里读 state，而首次
+/// `state.value` 在 `build()` 同步触发的路径里读 state，而首次
 /// build 时 state 还不存在，Riverpod 会抛 StateError（'Tried to read
 /// the state of an uninitialized provider'），抛在 try 之前、第一个
 /// await 之前——拉取直接夭折，provider 永远卡在 loading，图书馆无限
@@ -68,7 +68,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
 
     final state = container.read(savedBooksProvider);
-    expect(state.valueOrNull?.map((book) => book.id).toList(), [1, 2]);
+    expect(state.value?.map((book) => book.id).toList(), [1, 2]);
     expect(api.getUserSavedCalls, 1);
     expect(api.lastPage, 1);
     expect(api.lastLimit, 100);
@@ -84,7 +84,7 @@ void main() {
     container.read(savedBooksProvider);
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(
-      container.read(savedBooksProvider).valueOrNull?.length,
+      container.read(savedBooksProvider).value?.length,
       2,
     );
 
@@ -96,7 +96,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
 
     final state = container.read(savedBooksProvider);
-    expect(state.valueOrNull?.map((book) => book.id).toList(), [1, 2]);
+    expect(state.value?.map((book) => book.id).toList(), [1, 2]);
     expect(api.getUserSavedCalls, 2);
   });
 
@@ -123,11 +123,11 @@ void main() {
 
     newerGate.complete(ApiResponse.ok(const [Book(id: 9, title: 'New')]));
     await newer;
-    expect(container.read(savedBooksProvider).valueOrNull?.single.id, 9);
+    expect(container.read(savedBooksProvider).value?.single.id, 9);
 
     olderGate.complete(ApiResponse.ok(const [Book(id: 1, title: 'Old')]));
     await older;
-    expect(container.read(savedBooksProvider).valueOrNull?.single.id, 9);
+    expect(container.read(savedBooksProvider).value?.single.id, 9);
   });
 
   test('并发全量加载：旧失败不能覆盖新成功', () async {
@@ -158,6 +158,6 @@ void main() {
 
     final state = container.read(savedBooksProvider);
     expect(state.hasError, isFalse);
-    expect(state.valueOrNull?.single.id, 9);
+    expect(state.value?.single.id, 9);
   });
 }

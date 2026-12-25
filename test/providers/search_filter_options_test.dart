@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
+import 'package:hive_ce/hive_ce.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:zlibx/constants/search_filters.dart';
 import 'package:zlibx/providers/search_filter_options_provider.dart';
@@ -110,7 +110,7 @@ void main() {
       expect(options.languages.containsKey('klingon'), isTrue);
       expect(options.extensions.containsKey('cbz'), isTrue);
       // A second read reuses the provider's cached value: no refetch.
-      final again = container.read(searchFilterOptionsProvider).valueOrNull;
+      final again = container.read(searchFilterOptionsProvider).value;
       expect(again, isNotNull);
       expect(api.languagesCalls, 1);
       expect(api.extensionsCalls, 1);

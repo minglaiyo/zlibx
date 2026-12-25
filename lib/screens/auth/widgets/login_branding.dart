@@ -3,7 +3,7 @@
 // stateless; the screen passes text/callbacks only, and owns the
 // saved-accounts list and the loading flag.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 

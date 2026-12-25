@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/trending_provider.dart';
@@ -33,7 +33,7 @@ class SearchEmptyQueryView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final trendingAsync = ref.watch(trendingBooksProvider);
     final trendingBooks =
-        (trendingAsync.valueOrNull ?? const <TrendingBookData>[])
+        (trendingAsync.value ?? const <TrendingBookData>[])
             .where((book) => book.title?.trim().isNotEmpty ?? false)
             .toList();
     if (recentSearches.isEmpty && trendingBooks.isEmpty) {

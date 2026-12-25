@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 import '../../core/book_description.dart';
@@ -32,7 +32,7 @@ Book bookDetailPayload({
   // 加载中沿用入参书本体；失败（valueOrNull == null）同理。
   final baseBook = details == null || details.isLoading
       ? initialBook
-      : (details.valueOrNull ?? initialBook);
+      : (details.value ?? initialBook);
   // Rating fallback: when the entry book already carries the eapi
   // interest score — the same ★ the search card shows — use it so the
   // hero badge is not empty. The quality side has no eapi equivalent.
@@ -86,7 +86,7 @@ class BookDetailScreen extends ConsumerWidget {
     final routeHref = initialBook.href;
     final relatedHref = (routeHref != null && routeHref.isNotEmpty)
         ? routeHref
-        : details?.valueOrNull?.href;
+        : details?.value?.href;
     final book = bookDetailPayload(
       initialBook: initialBook,
       details: details,
@@ -117,7 +117,7 @@ class BookDetailScreen extends ConsumerWidget {
     final isCompleted = downloadTask?.status == DownloadStatus.completed;
     // Watch favorite state
     final favAsync = ref.watch(isBookFavoritedProvider(book.id.toString()));
-    final isFavorited = favAsync.valueOrNull ?? false;
+    final isFavorited = favAsync.value ?? false;
 
     return Scaffold(
       // ── Sticky Bottom Action Bar ──
@@ -186,7 +186,7 @@ class _ExternalBookDetail extends ConsumerWidget {
         ? libgenBookDetailsProvider(bookData.link)
         : annasBookDetailsProvider(bookData.link);
     final details = ref.watch(detailsProvider);
-    final info = details.valueOrNull;
+    final info = details.value;
 
     return Scaffold(
       // Download only makes sense once the info (mirror + md5) is known.

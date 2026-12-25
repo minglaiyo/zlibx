@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'expressive_loading_indicator.dart';
 
 /// The single loading visual for the whole app: an M3 Expressive morphing

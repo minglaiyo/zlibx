@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -80,7 +80,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     final categories = ref.watch(shelfCategoriesProvider);
     final hasSourceError = _sourceError(library);
 
-    final allItems = shelf.valueOrNull ?? <UnifiedShelfItem>[];
+    final allItems = shelf.value ?? <UnifiedShelfItem>[];
     final visible = _filteredItems(allItems, categories);
     // Index built once per build so every item is an O(1) lookup
     // instead of a linear scan over all categories. Download state is

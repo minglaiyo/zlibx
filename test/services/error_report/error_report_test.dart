@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
-import 'package:hive/hive.dart';
+import 'package:hive_ce/hive_ce.dart';
 import 'package:zlibx/services/error_report/breadcrumb_buffer.dart';
 import 'package:zlibx/services/error_report/error_fingerprint.dart';
 import 'package:zlibx/services/error_report/error_report_formatter.dart';

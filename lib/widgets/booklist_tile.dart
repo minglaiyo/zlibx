@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -391,8 +391,8 @@ class _CoverArt extends StatelessWidget {
       fit: BoxFit.cover,
       memCacheWidth: coverCacheWidth(320, context),
       memCacheHeight: coverCacheHeight(450, context),
-      placeholder: (_, __) => placeholder,
-      errorWidget: (_, __, ___) => placeholder,
+      placeholder: (_, _) => placeholder,
+      errorWidget: (_, _, _) => placeholder,
     );
   }
 }

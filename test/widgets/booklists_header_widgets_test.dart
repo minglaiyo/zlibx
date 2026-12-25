@@ -1,8 +1,8 @@
 // P1-4 split tests: BooklistsTypoTabs and BooklistSortDialog
 // (extracted from booklists_screen.dart) keep their contracts: tapping
 // a tab reports it, picking a sort row pops its order value.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/providers/booklists_provider.dart';
 import 'package:zlibx/screens/account/widgets/booklist_sort_dialog.dart';

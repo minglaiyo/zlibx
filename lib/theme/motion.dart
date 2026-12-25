@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_metrics.dart';
 
 /// 全 app 动效系统（v2，整体重写版）的唯一 token 入口。

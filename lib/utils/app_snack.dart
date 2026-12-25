@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 全 app 统一的轻提示入口。此前 18 个文件各自手写
 /// `ScaffoldMessenger.of(context).showSnackBar(...)`，样式、时长、

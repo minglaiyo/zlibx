@@ -2,7 +2,7 @@
 // list via the system share sheet. Split out of
 // favorites_screen.dart — a pure side-effect function, no UI.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';

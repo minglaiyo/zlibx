@@ -11,8 +11,8 @@ import 'dart:async';
 // detail page's BookInfoData, so the task id, file name and download
 // history all key on externalBookId(md5).
 import 'package:zlibx/utils/diagnostics.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:open_filex/open_filex.dart';
 

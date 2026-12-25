@@ -1,6 +1,6 @@
 // Hive box 的序列化/恢复：dump 成 JSON 安全形式，恢复时整盒替换。
 
-import 'package:hive/hive.dart';
+import 'package:hive_ce/hive_ce.dart';
 
 /// Hive box 的序列化与恢复（静态方法，无实例状态）。
 class BackupBoxIo {

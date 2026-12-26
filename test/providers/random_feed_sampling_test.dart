@@ -510,6 +510,7 @@ class _FakeCategoryApi implements ZLibraryApi {
     int? limit,
     bool? exact,
     CancelToken? cancelToken,
+    String? contentType,
   }) async {
     searchRequests.add((message: message, page: page, limit: limit));
     if (_searchIndex >= searchResponses.length) {

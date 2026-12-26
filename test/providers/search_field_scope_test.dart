@@ -45,6 +45,7 @@ class _FakeApi implements ZLibraryApi {
     int? limit,
     bool? exact,
     CancelToken? cancelToken,
+    String? contentType,
   }) async {
     calls++;
     return ApiResponse.ok(List.of(books), meta: {'total_pages': 1});

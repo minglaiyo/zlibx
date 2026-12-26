@@ -29,6 +29,7 @@ class _CountingApi implements ZLibraryApi {
     String bookId,
     String hashId, {
     String? title,
+    String? contentType,
   }) async {
     detailCalls++;
     return ApiResponse.ok(_book());

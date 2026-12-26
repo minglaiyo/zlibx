@@ -34,7 +34,6 @@ import '../../constants/search_filters.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/display_book.dart';
 import '../../providers/article_search_provider.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/books_provider.dart';
 import '../../providers/fulltext_search_provider.dart';
 import '../../providers/search_filter_options_provider.dart';

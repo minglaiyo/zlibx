@@ -39,9 +39,16 @@ Book bookDetailPayload({
   final needsRatingFallback =
       (baseBook.ratingInterest?.isEmpty ?? true) &&
       (initialBook.interestScore?.isNotEmpty ?? false);
-  return needsRatingFallback
+  final merged = needsRatingFallback
       ? baseBook.copyWith(ratingInterest: initialBook.interestScore)
       : baseBook;
+  // Article seed fields the eapi detail may not carry back.
+  return merged.copyWith(
+    doi: merged.doi ?? initialBook.doi,
+    contentType: merged.contentType ?? initialBook.contentType,
+    downloadPath: merged.downloadPath ?? initialBook.downloadPath,
+    href: merged.href ?? initialBook.href,
+  );
 }
 
 class BookDetailScreen extends ConsumerWidget {
@@ -73,6 +80,7 @@ class BookDetailScreen extends ConsumerWidget {
             hash,
             title: initialBook.title,
             href: initialBook.href,
+            contentType: initialBook.contentType,
           )
         : null;
     final details = identifier == null
@@ -84,7 +92,9 @@ class BookDetailScreen extends ConsumerWidget {
     // RelatedBooklistsScreen）。路由带的 href 优先；没带时等 eapi
     // 返回的再亮入口。
     final routeHref = initialBook.href;
-    final relatedHref = (routeHref != null && routeHref.isNotEmpty)
+    final relatedHref = initialBook.isArticle
+        ? null
+        : (routeHref != null && routeHref.isNotEmpty)
         ? routeHref
         : details?.value?.href;
     final book = bookDetailPayload(
@@ -240,3 +250,4 @@ class _DetailLoadingBar extends StatelessWidget {
   Widget build(BuildContext context) =>
       const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2));
 }
+

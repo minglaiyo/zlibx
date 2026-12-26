@@ -85,6 +85,7 @@ class _BookInfoSectionState extends ConsumerState<BookInfoSection> {
       }),
     ];
     final fields = <String, String>{
+      if (book.doi?.isNotEmpty ?? false) 'DOI': book.doi!,
       if (book.publisher?.isNotEmpty ?? false) l10n.publisher: book.publisher!,
       if (book.series?.isNotEmpty ?? false) l10n.series: book.series!,
       if (book.pages != null && book.pages != 0) l10n.pages: '${book.pages}',
@@ -168,8 +169,10 @@ class _BookInfoSectionState extends ConsumerState<BookInfoSection> {
   /// 相似书籍 / 加入书单 / 评论三行入口（每行 Divider 分隔）。简介
   /// 折叠模式下渲染在标题正下方，否则保持在页面底部（原位置）。
   List<Widget> _actionTiles(Book book, AppLocalizations l10n, ColorScheme cs) {
-    final hasSimilar = book.hash?.isNotEmpty ?? false;
-    final hasRelated = widget.relatedHref?.isNotEmpty ?? false;
+    final hasSimilar =
+        !book.isArticle && (book.hash?.isNotEmpty ?? false);
+    final hasRelated =
+        !book.isArticle && (widget.relatedHref?.isNotEmpty ?? false);
     // 用户定稿 2026-11-19:关联书单紧跟相似书籍之下(加入书单/评论
     // 依次后移)。first 标记 = 列表里实际渲染的第一行,只留一份
     // 顶部 20px 呼吸。
@@ -256,3 +259,4 @@ Future<void> _addToBooklist(BuildContext context, Book book) async {
     await AppRoutes.openLogin(context);
   }
 }
+

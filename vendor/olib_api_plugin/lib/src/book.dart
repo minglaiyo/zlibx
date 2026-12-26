@@ -82,6 +82,19 @@ class Book {
   /// eapi 不携带，仅从详情页解析而来（见 parseBookDetailKeywords）。
   final List<String>? keywords;
 
+  /// Article DOI (eapi `identifier`), articles only.
+  final String? doi;
+
+  /// eapi `content_type` (`book` / `article`) when carried.
+  final String? contentType;
+
+  /// Site download path for articles (`/dl/...` from the search card);
+  /// books resolve downloads via eapi instead.
+  final String? downloadPath;
+
+  bool get isArticle =>
+      contentType == 'article' || (href?.startsWith('/article/') ?? false);
+
   const Book({
     required this.id,
     required this.title,
@@ -112,6 +125,9 @@ class Book {
     this.note,
     this.keywords,
     this.downloadedAt,
+    this.doi,
+    this.contentType,
+    this.downloadPath,
   });
 
   factory Book.fromJson(Map<String, dynamic> json) {
@@ -166,6 +182,13 @@ class Book {
         json['downloadedAt'] ?? json['downloaded_at'],
       ),
       keywords: _asStringList(json['keywords']),
+      doi: _nonEmptyString(json['doi'] ?? json['identifier']),
+      contentType: _nonEmptyString(
+        json['contentType'] ?? json['content_type'],
+      ),
+      downloadPath: _nonEmptyString(
+        json['downloadPath'] ?? json['download_path'],
+      ),
     );
   }
 
@@ -176,7 +199,7 @@ class Book {
   static String? hashFromBookHref(String? href) {
     if (href == null || href.isEmpty) return null;
     final segments = Uri.tryParse(href)?.pathSegments ?? const <String>[];
-    if (segments.length >= 2 && segments[0] == 'book') {
+    if (segments.length >= 2 && (segments[0] == 'book' || segments[0] == 'article')) {
       final hash = segments[1];
       return hash.isEmpty ? null : hash;
     }
@@ -211,6 +234,9 @@ class Book {
     if (note != null) 'note': note,
     if (keywords != null && keywords!.isNotEmpty) 'keywords': keywords,
     if (downloadedAt != null) 'downloadedAt': downloadedAt!.toIso8601String(),
+    if (doi != null) 'doi': doi,
+    if (contentType != null) 'contentType': contentType,
+    if (downloadPath != null) 'downloadPath': downloadPath,
   };
 
   /// Copy with overrides. A null argument keeps the current value
@@ -247,6 +273,9 @@ class Book {
     String? note,
     List<String>? keywords,
     DateTime? downloadedAt,
+    String? doi,
+    String? contentType,
+    String? downloadPath,
   }) {
     return Book(
       id: id ?? this.id,
@@ -278,6 +307,9 @@ class Book {
       note: note ?? this.note,
       keywords: keywords ?? this.keywords,
       downloadedAt: downloadedAt ?? this.downloadedAt,
+      doi: doi ?? this.doi,
+      contentType: contentType ?? this.contentType,
+      downloadPath: downloadPath ?? this.downloadPath,
     );
   }
 
@@ -370,3 +402,4 @@ List<String>? _asStringList(Object? value) {
       .toList();
   return result.isEmpty ? null : result;
 }
+

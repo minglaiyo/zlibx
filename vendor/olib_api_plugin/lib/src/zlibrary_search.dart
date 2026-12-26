@@ -37,6 +37,7 @@ mixin ZLibrarySearch on ZLibraryApiBase {
     String bookId,
     String hashId, {
     String? title,
+    String? contentType,
   }) async {
     // 解析映射命中：直接用真 hash——省掉"短 hash 必失败的 fetch1"和
     // 按标题解析两个往返（2026-11-21 诊断：短 hash 书每次打开都白付
@@ -57,7 +58,11 @@ mixin ZLibrarySearch on ZLibraryApiBase {
         title != null &&
         title.isNotEmpty;
     if (suspectShort) {
-      final resolved = await resolveEapiHash(bookId, title);
+      final resolved = await resolveEapiHash(
+        bookId,
+        title,
+        contentType: contentType,
+      );
       final target =
           (resolved == null || resolved.isEmpty) ? hashId : resolved;
       final response = await _fetchBookInfo(bookId, target);
@@ -74,7 +79,11 @@ mixin ZLibrarySearch on ZLibraryApiBase {
     if (title != null &&
         title.isNotEmpty &&
         ZLibraryApiBase._isInvalidHashError(response.error)) {
-      final resolved = await resolveEapiHash(bookId, title);
+      final resolved = await resolveEapiHash(
+        bookId,
+        title,
+        contentType: contentType,
+      );
       if (resolved != null && resolved != effective) {
         // 写回映射（键 = 传入的原始 hash——调用方每次都传原始值，
         // 映射坏了下次解析自然覆盖）。
@@ -224,9 +233,14 @@ mixin ZLibrarySearch on ZLibraryApiBase {
         statusCode: raw.status,
       );
     }
-    final bookJson = json['book'];
+    final bookJson = json['book'] ?? json['article'];
     if (bookJson is Map<String, dynamic>) {
-      return ApiResponse.ok(Book.fromJson(bookJson));
+      final book = Book.fromJson(bookJson);
+      return ApiResponse.ok(
+        json['article'] != null && book.contentType == null
+            ? book.copyWith(contentType: 'article')
+            : book,
+      );
     }
     // Some endpoints return the book fields at the top level.
     if (json['title'] != null) {
@@ -713,3 +727,4 @@ mixin ZLibrarySearch on ZLibraryApiBase {
   }
 
 }
+

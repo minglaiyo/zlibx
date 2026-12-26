@@ -381,6 +381,7 @@ abstract class ZLibraryApiBase {
     // full-text search already uses (see FullTextSearchParams).
     // Null/false sends nothing, so existing callers are unaffected.
     bool? exact,
+    String? contentType,
     // Cancelled by the app layer when a newer search supersedes this
     // one: the in-flight request stops instead of running to
     // completion only for its result to be discarded by the caller's
@@ -399,6 +400,7 @@ abstract class ZLibraryApiBase {
       if (page != null) 'page': page,
       if (limit != null) 'limit': limit,
       if (exact == true) 'e': '1',
+      if (contentType != null) 'content_type': contentType,
       },
       cancelToken: cancelToken,
     );
@@ -419,8 +421,16 @@ abstract class ZLibraryApiBase {
     );
   }
 
-  Future<String?> resolveEapiHash(String bookId, String title) async {
-    final res = await search(message: title, limit: 20);
+  Future<String?> resolveEapiHash(
+    String bookId,
+    String title, {
+    String? contentType,
+  }) async {
+    final res = await search(
+      message: title,
+      limit: 20,
+      contentType: contentType,
+    );
     if (!res.success || res.data == null) return null;
     for (final book in res.data!) {
       if (book.id.toString() == bookId &&
@@ -518,3 +528,4 @@ class ZLibraryApi extends ZLibraryApiBase with ZLibraryAuth, ZLibrarySearch, ZLi
     _domain = ZLibraryApiBase._cleanDomain(domain);
   }
 }
+

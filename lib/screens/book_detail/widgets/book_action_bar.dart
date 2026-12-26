@@ -50,7 +50,9 @@ class BookActionBar extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final hasReadOnline =
-        book.readOnlineUrl != null && book.readOnlineUrl!.isNotEmpty;
+        !book.isArticle &&
+        book.readOnlineUrl != null &&
+        book.readOnlineUrl!.isNotEmpty;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -361,7 +363,11 @@ class BookActionBar extends ConsumerWidget {
     final auth = ref.read(authProvider.notifier);
     unawaited(
       notifier
-          .startDownload(book, customSubfolder: customSubfolder)
+          .startDownload(
+            book,
+            customSubfolder: customSubfolder,
+            presetUrl: book.downloadPath,
+          )
           .whenComplete(auth.refreshProfile),
     );
     _toast(context, downloadingMsg);
@@ -413,3 +419,4 @@ class BookActionBar extends ConsumerWidget {
     showAppSnack(context, message);
   }
 }
+

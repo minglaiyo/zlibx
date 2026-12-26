@@ -34,7 +34,6 @@ import '../../constants/search_filters.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/display_book.dart';
 import '../../providers/article_search_provider.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/books_provider.dart';
 import '../../providers/fulltext_search_provider.dart';
 import '../../providers/search_filter_options_provider.dart';
@@ -42,7 +41,6 @@ import '../../providers/update_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../utils/isbn.dart';
 import '../../widgets/update_dialog.dart';
-import '../reader/reader_screen.dart';
 import 'search_filters.dart';
 import 'search_scroll_handler.dart';
 import 'widgets/search_filter_dialog.dart';
@@ -514,27 +512,32 @@ class SearchExecutionController extends ChangeNotifier {
     );
   }
 
-  /// Opens one article's site detail page in the reader WebView —
-  /// the same session-installed page the online reader uses. Articles
-  /// have no eapi detail flow (those endpoints are book-only), so the
-  /// site's own page (which carries the download button) is the v1
-  /// interaction. The URL host is the API line's own domain — the
-  /// same host the session was already issued for — so the session
-  /// rides along whenever the user is signed in. Removed articles
-  /// still open (site behaviour: the page stays reachable).
+  /// Opens one article in the in-app detail page (same page as
+  /// books): the Article card fields seed a [Book] with
+  /// contentType article, the detail fetch fills DOI/description,
+  /// online reading is hidden there, and download uses the card's
+  /// downloadPath direct link.
   void openArticle(BuildContext context, Article article) {
     if (_disposed) return;
-    final url = article.url;
-    if (url == null || url.isEmpty) return;
-    final user = _ref.read(authProvider).user;
-    AppRoutes.openReader(
+    AppRoutes.openBookDetailForBook(
       context,
-      ReaderArgs(
-        url: url,
+      Book(
+        id: article.id,
         title: article.title,
-        remixUserId: user?.id,
-        remixUserKey: user?.remixUserkey,
+        hash: article.hash,
+        href: article.href,
+        author: article.author,
+        cover: article.cover,
+        publisher: article.publisher,
+        year: article.year,
+        language: article.language,
+        extension: article.extension,
+        filesizeString: article.filesizeString,
+        interestScore: article.rating,
+        contentType: 'article',
+        downloadPath: article.downloadPath,
       ),
     );
   }
 }
+

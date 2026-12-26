@@ -646,6 +646,7 @@ class _FakeCoverApi implements ZLibraryApi {
     String bookId,
     String hashId, {
     String? title,
+    String? contentType,
   }) =>
       onGetBookInfo(bookId);
 }

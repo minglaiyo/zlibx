@@ -182,6 +182,7 @@ final bookDetailsProvider = FutureProvider.autoDispose
         identifier.bookId,
         identifier.hashId,
         title: identifier.title,
+        contentType: identifier.contentType,
       );
       if (!response.success) {
         throw StateError(response.error ?? 'Failed to load book details');
@@ -320,8 +321,15 @@ class BookIdentifier {
   /// fetch the detail-page metadata (volume / ISBN / IPFS) that the
   /// eapi does not carry; null skips that fetch silently.
   final String? href;
+  final String? contentType;
 
-  BookIdentifier(this.bookId, this.hashId, {this.title, this.href});
+  BookIdentifier(
+    this.bookId,
+    this.hashId, {
+    this.title,
+    this.href,
+    this.contentType,
+  });
 
   @override
   bool operator ==(Object other) {
@@ -330,10 +338,16 @@ class BookIdentifier {
         other.bookId == bookId &&
         other.hashId == hashId &&
         other.title == title &&
-        other.href == href;
+        other.href == href &&
+        other.contentType == contentType;
   }
 
   @override
   int get hashCode =>
-      bookId.hashCode ^ hashId.hashCode ^ title.hashCode ^ href.hashCode;
+      bookId.hashCode ^
+      hashId.hashCode ^
+      title.hashCode ^
+      href.hashCode ^
+      contentType.hashCode;
 }
+

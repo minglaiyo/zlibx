@@ -29,6 +29,7 @@ class _FakeApi implements ZLibraryApi {
     String bookId,
     String hashId, {
     String? title,
+    String? contentType,
   }) async {
     getBookInfoCalls++;
     seenIds.add(bookId);

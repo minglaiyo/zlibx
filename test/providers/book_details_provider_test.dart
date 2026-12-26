@@ -48,6 +48,7 @@ class _FakeDetailApi implements ZLibraryApi {
     String bookId,
     String hashId, {
     String? title,
+    String? contentType,
   }) async {
     detailCalls++;
     extrasCallsWhenDetailStarted = extrasCalls;

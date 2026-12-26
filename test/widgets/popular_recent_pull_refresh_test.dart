@@ -74,6 +74,7 @@ class _FakeFeedApi implements ZLibraryApi {
     int? limit,
     bool? exact,
     CancelToken? cancelToken,
+    String? contentType,
   }) async {
     final key = order ?? '';
     if (key == 'popular') searchPopularCalls++;

@@ -41,6 +41,7 @@ class _FakeZLibraryApi implements ZLibraryApi {
     // SearchNotifier) — the fake ignores both.
     bool? exact,
     CancelToken? cancelToken,
+    String? contentType,
   }) async {
     searchCalls++;
     if (delay != null) await Future<void>.delayed(delay!);

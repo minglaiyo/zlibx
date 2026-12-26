@@ -272,6 +272,20 @@ class PopularFeedController extends PagedFeedController {
 
 /// 最新信息流：date 排序搜索直取（理由见 [PagedFeedController.fetchInitialPage]）。
 class RecentFeedController extends PagedFeedController {
+  // 记住的可用候选（跨页面存活，失效自动重扫）。
+  static int? _candidateIndex;
+
+  // 空词 → 单语言过滤。2026-12-15 实测（重写版 FeedRepository）：
+  // 当前线路对空词 date 搜索稳定回 "Search service temporary
+  // unavailable"，带语言过滤的 date 搜索可用；2026-12-25 原版
+  // 在 bibliotheca.lifestyle 复现同款 400。
+  static const _candidates = <List<String>?>[
+    null,
+    ['chinese'],
+    ['russian'],
+    ['english'],
+  ];
+
   @override
   List<Book>? readCache() => HomeFeedPageCache.recent();
 
@@ -279,33 +293,49 @@ class RecentFeedController extends PagedFeedController {
   Future<void> persistCache(List<Book> books) =>
       HomeFeedPageCache.saveRecent(books);
 
-  @override
-  Future<List<Book>> fetchInitialPage() async {
-    final response = await ref.read(zlibraryApiProvider).search(
-      order: 'date',
-      limit: 50,
-      page: 1,
-    );
-    if (!response.success) {
-      throw StateError(response.error ?? 'Failed to load recent books');
-    }
-    return response.data ?? [];
-  }
-
-  @override
-  Future<List<Book>?> fetchPage(int page, CancelToken cancelToken) async {
-    final response = await ref.read(zlibraryApiProvider).search(
+  Future<List<Book>> _searchRecent(
+    int page, {
+    CancelToken? cancelToken,
+  }) async {
+    final api = ref.read(zlibraryApiProvider);
+    Future<ApiResponse<List<Book>>> attempt(int index) => api.search(
       order: 'date',
       limit: 50,
       page: page,
+      languages: _candidates[index],
       cancelToken: cancelToken,
     );
-    if (!response.success) {
-      // 抛给 loadMore 的 catch：保 hasMore 原地重试（审查 P2-3）。
-      throw StateError(response.error ?? 'Failed to load recent page $page');
+
+    final remembered = _candidateIndex;
+    if (remembered != null) {
+      final response = await attempt(remembered);
+      if (response.success && (response.data?.isNotEmpty ?? false)) {
+        return response.data!;
+      }
+      _candidateIndex = null;
     }
-    return response.data ?? [];
+
+    ApiResponse<List<Book>>? last;
+    for (var i = 0; i < _candidates.length; i++) {
+      final response = await attempt(i);
+      last = response;
+      if (response.success && (response.data?.isNotEmpty ?? false)) {
+        _candidateIndex = i;
+        return response.data!;
+      }
+    }
+    if (last != null && !last.success) {
+      throw StateError(last.error ?? 'Failed to load recent books');
+    }
+    return last?.data ?? [];
   }
+
+  @override
+  Future<List<Book>> fetchInitialPage() => _searchRecent(1);
+
+  @override
+  Future<List<Book>?> fetchPage(int page, CancelToken cancelToken) =>
+      _searchRecent(page, cancelToken: cancelToken);
 
   // 时间序本来"自然延续，上限给得宽"（200）——但整页重复自动跳页的
   // 循环在"上游无视 page"时最坏连打 199 个串行请求（审查 v2 P2-6），

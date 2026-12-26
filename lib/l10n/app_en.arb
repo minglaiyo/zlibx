@@ -949,5 +949,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "recommendWeights": "Recommendation weights",
+  "recommendWeightsDesc": "Adjust each source's share in the home feed",
+  "recommendWeightRandom": "Random topics",
+  "recommendWeightBalanced": "Balanced",
+  "recommendWeightFresh": "Fresh books",
+  "recommendWeightWander": "Just browsing",
+  "recommendWeightsFallback": "If a source fails to load, its share goes to the other two"
 }

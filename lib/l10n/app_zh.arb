@@ -942,5 +942,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "recommendWeights": "推荐权重",
+  "recommendWeightsDesc": "调整推荐流里各来源的占比",
+  "recommendWeightRandom": "随机主题词",
+  "recommendWeightBalanced": "均衡",
+  "recommendWeightFresh": "爱看新书",
+  "recommendWeightWander": "随便逛逛",
+  "recommendWeightsFallback": "某一路加载失败时，权重自动让给其余两路"
 }

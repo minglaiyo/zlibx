@@ -11,6 +11,7 @@ import '../utils/diagnostics.dart';
 import '../utils/cover_cache.dart';
 import 'auth_provider.dart';
 import 'home_feed_provider.dart';
+import 'recommend_weights.dart';
 import 'settings_provider.dart';
 import 'zlibrary_provider.dart';
 
@@ -371,6 +372,8 @@ class HomeFeedController extends Notifier<FeedState> {
   FeedState build() {
     _epoch++;
     final useRandom = ref.watch(randomRecommendProvider);
+    // 权重变化重建信息流：改完返回推荐页自动按新权重刷新。
+    ref.watch(recommendWeightsProvider);
     final api = ref.read(zlibraryApiProvider);
     final user = ref.read(authProvider).user;
     final userId = user?.id;
@@ -401,12 +404,7 @@ class HomeFeedController extends Notifier<FeedState> {
   ) async {
     final epoch = _epoch;
     try {
-      final batch = await fetchRandomFeedBatch(
-        api: api,
-        userId: userId,
-        userKey: userKey,
-        serveFromCache: false,
-      );
+      final batch = await _fetchMixedBatch(api, userId, userKey);
       if (epoch != _epoch) return; // 开关/账号已切换：旧路不落笔
       state = FeedState(books: batch, hasMore: batch.isNotEmpty);
     } on Object catch (error) {
@@ -448,6 +446,78 @@ class HomeFeedController extends Notifier<FeedState> {
     }
   }
 
+
+  /// 一批混排（2026-12-26 推荐权重）：权重为 0 的路不发请求；
+  /// 默认 0/0/100 时只有随机一路，行为与旧版一致。某一路失败
+  /// 传空队列，[mixWeighted] 把份额让给其余路；三路全空才抛。
+  Future<List<DisplayBook>> _fetchMixedBatch(
+    ZLibraryApi api,
+    String? userId,
+    String? userKey,
+  ) async {
+    final weights = ref.read(recommendWeightsProvider);
+    Future<List<DisplayBook>> lane(
+      int weight,
+      Future<List<DisplayBook>> Function() fetch,
+    ) async {
+      if (weight <= 0) return const [];
+      try {
+        return await fetch();
+      } on Object catch (error) {
+        logIgnored('feed_mixed_lane', error);
+        return const [];
+      }
+    }
+
+    final queues = await Future.wait([
+      lane(weights.popular, () async {
+        final response = await api.search(order: 'popular', limit: 50, page: 1);
+        if (!response.success) {
+          throw StateError(response.error ?? 'popular lane failed');
+        }
+        return (response.data ?? []).map((b) => b.toDisplay()).toList();
+      }),
+      lane(weights.recent, () async {
+        // 与最新页同一候选级联：空词失败自动回退单语言。
+        for (final languages in const <List<String>?>[
+          null,
+          ['chinese'],
+          ['russian'],
+          ['english'],
+        ]) {
+          final response = await api.search(
+            order: 'date',
+            limit: 50,
+            page: 1,
+            languages: languages,
+          );
+          if (response.success && (response.data?.isNotEmpty ?? false)) {
+            return response.data!.map((b) => b.toDisplay()).toList();
+          }
+        }
+        return const [];
+      }),
+      lane(
+        weights.random,
+        () => fetchRandomFeedBatch(
+          api: api,
+          userId: userId,
+          userKey: userKey,
+          serveFromCache: false,
+        ),
+      ),
+    ]);
+    final mixed = mixWeighted(
+      queues: queues,
+      weights: [weights.popular, weights.recent, weights.random],
+      target: 50,
+    );
+    if (mixed.isEmpty) {
+      throw StateError('Failed to load recommendations');
+    }
+    return mixed;
+  }
+
   /// 下拉刷新：随机 = 换一批新的替换（重新随机，用户 2026-11-13 定）；
   /// 个性化 = 重拉单批。
   Future<void> refresh() async {
@@ -457,12 +527,7 @@ class HomeFeedController extends Notifier<FeedState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       if (useRandom) {
-        final batch = await fetchRandomFeedBatch(
-          api: api,
-          userId: user?.id,
-          userKey: user?.remixUserkey,
-          serveFromCache: false,
-        );
+        final batch = await _fetchMixedBatch(api, user?.id, user?.remixUserkey);
         state = FeedState(books: batch, hasMore: batch.isNotEmpty);
       } else {
         // 成败都在 _loadPersonalized 内部收尾（isLoading/error 各归其
@@ -498,12 +563,7 @@ class HomeFeedController extends Notifier<FeedState> {
       final seen = state.books.map((b) => b.id).toSet();
       var added = <DisplayBook>[];
       for (var attempt = 0; attempt < 3 && added.isEmpty; attempt++) {
-        final batch = await fetchRandomFeedBatch(
-          api: api,
-          userId: user?.id,
-          userKey: user?.remixUserkey,
-          serveFromCache: false,
-        );
+        final batch = await _fetchMixedBatch(api, user?.id, user?.remixUserkey);
         added = [
           for (final book in batch)
             if (seen.add(book.id)) book,

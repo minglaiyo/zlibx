@@ -428,7 +428,14 @@
     "booklist_note_failed": "Could not save note: {error}",
     "all_categories": "All categories",
     "category": "Category",
-    "login_account_error": "Account not found. Please check the email address, or register first."
+    "login_account_error": "Account not found. Please check the email address, or register first.",
+    "recommendWeights": "Recommendation weights",
+    "recommendWeightsDesc": "Adjust each source's share in the home feed",
+    "recommendWeightRandom": "Random topics",
+    "recommendWeightBalanced": "Balanced",
+    "recommendWeightFresh": "Fresh books",
+    "recommendWeightWander": "Just browsing",
+    "recommendWeightsFallback": "If a source fails to load, its share goes to the other two"
   },
   "ja": {
     "about": "このアプリについて",
@@ -859,7 +866,14 @@
     "booklist_note_failed": "メモの保存に失敗しました：{error}",
     "all_categories": "すべてのカテゴリ",
     "category": "カテゴリ",
-    "login_account_error": "アカウントが見つかりません。メールアドレスを確認するか、まず登録してください。"
+    "login_account_error": "アカウントが見つかりません。メールアドレスを確認するか、まず登録してください。",
+    "recommendWeights": "おすすめの重み",
+    "recommendWeightsDesc": "ホームフィードの各ソースの割合を調整",
+    "recommendWeightRandom": "ランダムなテーマ",
+    "recommendWeightBalanced": "バランス",
+    "recommendWeightFresh": "新刊好き",
+    "recommendWeightWander": "気ままに",
+    "recommendWeightsFallback": "あるソースが読み込めない場合、その分は他の2つに回ります"
   },
   "ko": {
     "about": "정보",
@@ -1290,7 +1304,14 @@
     "booklist_note_failed": "메모를 저장하지 못했습니다: {error}",
     "all_categories": "모든 카테고리",
     "category": "카테고리",
-    "login_account_error": "계정을 찾을 수 없습니다. 이메일 주소를 확인하거나 먼저 가입해 주세요."
+    "login_account_error": "계정을 찾을 수 없습니다. 이메일 주소를 확인하거나 먼저 가입해 주세요.",
+    "recommendWeights": "추천 가중치",
+    "recommendWeightsDesc": "홈 피드에서 각 출처의 비중 조정",
+    "recommendWeightRandom": "무작위 주제",
+    "recommendWeightBalanced": "균형",
+    "recommendWeightFresh": "새 책 선호",
+    "recommendWeightWander": "둘러보기",
+    "recommendWeightsFallback": "한 출처가 로드되지 않으면 그 비중은 나머지 둘로 넘어갑니다"
   },
   "zh": {
     "about": "关于",
@@ -1721,7 +1742,14 @@
     "booklist_note_failed": "保存备注失败：{error}",
     "all_categories": "所有分类",
     "category": "分类",
-    "login_account_error": "账号不存在，请检查邮箱是否正确，或先注册账号"
+    "login_account_error": "账号不存在，请检查邮箱是否正确，或先注册账号",
+    "recommendWeights": "推荐权重",
+    "recommendWeightsDesc": "调整推荐流里各来源的占比",
+    "recommendWeightRandom": "随机主题词",
+    "recommendWeightBalanced": "均衡",
+    "recommendWeightFresh": "爱看新书",
+    "recommendWeightWander": "随便逛逛",
+    "recommendWeightsFallback": "某一路加载失败时，权重自动让给其余两路"
   },
   "zh_hant": {
     "about": "關於",
@@ -2152,6 +2180,13 @@
     "booklist_note_failed": "儲存備註失敗：{error}",
     "all_categories": "所有分類",
     "category": "分類",
-    "login_account_error": "帳號不存在，請檢查郵箱是否正確，或先註冊帳號"
+    "login_account_error": "帳號不存在，請檢查郵箱是否正確，或先註冊帳號",
+    "recommendWeights": "推薦權重",
+    "recommendWeightsDesc": "調整推薦流裡各來源的佔比",
+    "recommendWeightRandom": "隨機主題詞",
+    "recommendWeightBalanced": "均衡",
+    "recommendWeightFresh": "愛看新書",
+    "recommendWeightWander": "隨便逛逛",
+    "recommendWeightsFallback": "某一路載入失敗時，權重自動讓給其餘兩路"
   }
 }

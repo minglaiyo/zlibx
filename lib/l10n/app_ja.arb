@@ -942,5 +942,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "recommendWeights": "おすすめの重み",
+  "recommendWeightsDesc": "ホームフィードの各ソースの割合を調整",
+  "recommendWeightRandom": "ランダムなテーマ",
+  "recommendWeightBalanced": "バランス",
+  "recommendWeightFresh": "新刊好き",
+  "recommendWeightWander": "気ままに",
+  "recommendWeightsFallback": "あるソースが読み込めない場合、その分は他の2つに回ります"
 }

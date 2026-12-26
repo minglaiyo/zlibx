@@ -942,5 +942,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "recommendWeights": "推薦權重",
+  "recommendWeightsDesc": "調整推薦流裡各來源的佔比",
+  "recommendWeightRandom": "隨機主題詞",
+  "recommendWeightBalanced": "均衡",
+  "recommendWeightFresh": "愛看新書",
+  "recommendWeightWander": "隨便逛逛",
+  "recommendWeightsFallback": "某一路載入失敗時，權重自動讓給其餘兩路"
 }

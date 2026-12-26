@@ -942,5 +942,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "recommendWeights": "추천 가중치",
+  "recommendWeightsDesc": "홈 피드에서 각 출처의 비중 조정",
+  "recommendWeightRandom": "무작위 주제",
+  "recommendWeightBalanced": "균형",
+  "recommendWeightFresh": "새 책 선호",
+  "recommendWeightWander": "둘러보기",
+  "recommendWeightsFallback": "한 출처가 로드되지 않으면 그 비중은 나머지 둘로 넘어갑니다"
 }

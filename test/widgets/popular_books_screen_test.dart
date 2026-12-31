@@ -132,10 +132,13 @@ void main() {
   });
 
   testWidgets('关掉自适应：格比例就是封面 0.7，没有信息区那一档', (tester) async {
+    // 钉手机宽度：800dp 平板会强制自适应档（mainAxisExtent 定格高，
+    // childAspectRatio 回默认 1.0），这条验的是手机关开关的旧语义。
     await _pump(
       tester,
       state: _dataState(),
       controller: () => _FixedFeed(_dataState()),
+      surface: const Size(360, 800),
     );
     final fixed =
         tester.widget<GridView>(find.byType(GridView)).gridDelegate
@@ -247,10 +250,13 @@ void main() {
 
   testWidgets('信息流：hasMore 时尾部有加载行，滚到底触发 loadMore', (tester) async {
     final controller = _CountingLoadMore(_dataState(hasMore: true));
+    // 钉手机宽度：800dp 平板 5 列时 6 本书两行塞满一屏，拖不动、
+    // 触发不了 loadMore；手机 2 列才滚得起来。
     await _pump(
       tester,
       state: _dataState(hasMore: true),
       controller: () => controller,
+      surface: const Size(360, 800),
     );
     // hasMore 才有多出来的那格（此时 isLoadingMore=false，格子内容是
     // 一个收起的 SizedBox，但它的存在占住了网格的 itemCount）。
@@ -271,6 +277,7 @@ void main() {
       tester,
       state: _dataState(hasMore: false),
       controller: () => controller,
+      surface: const Size(360, 800),
     );
     final gridView = tester.widget<GridView>(find.byType(GridView));
     expect(gridView.semanticChildCount, _fakeBooks().length);

@@ -115,7 +115,13 @@ void main() {
   });
 
   testWidgets('关掉自适应：格比例就是封面 0.7，没有信息区那一档', (tester) async {
-    await _pump(tester, state: _dataState());
+    // 钉手机宽度：800dp 平板会强制自适应档（mainAxisExtent 定格高，
+    // childAspectRatio 回默认 1.0），这条验的是手机关开关的旧语义。
+    await _pump(
+      tester,
+      state: _dataState(),
+      surface: const Size(360, 800),
+    );
     final fixed =
         tester.widget<GridView>(find.byType(GridView)).gridDelegate
             as SliverGridDelegateWithFixedCrossAxisCount;

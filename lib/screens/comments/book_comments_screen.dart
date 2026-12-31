@@ -16,11 +16,11 @@ import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/gradient_app_bar.dart';
 import '../../widgets/loading_widget.dart';
+import '../../widgets/responsive_content.dart';
 import 'controllers/book_comments_controller.dart';
 import 'widgets/book_context_header.dart';
 import 'widgets/comment_composer.dart';
 import 'widgets/comment_list.dart';
-import '../../widgets/responsive_content.dart';
 
 
 /// Arguments for BookCommentsScreen

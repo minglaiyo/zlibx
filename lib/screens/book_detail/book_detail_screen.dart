@@ -9,6 +9,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../models/display_book.dart';
 import '../../providers/books_provider.dart';
 import '../../providers/download_provider.dart';
+import '../../widgets/responsive_content.dart';
 import 'book_detail_args.dart';
 import 'widgets/anna_book_info_section.dart';
 import 'widgets/book_action_bar.dart';
@@ -16,7 +17,6 @@ import 'widgets/book_hero_section.dart';
 import 'widgets/book_info_section.dart';
 import 'widgets/external_book_action_bar.dart';
 import 'widgets/quota_fallback_action.dart';
-import '../../widgets/responsive_content.dart';
 
 /// 详情页当前该渲染的书本体：入参书本体 → eapi 正文，后到的覆盖
 /// 先到的。

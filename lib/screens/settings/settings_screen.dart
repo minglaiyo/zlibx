@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/responsive_content.dart';
 import '../../widgets/update_dialog.dart';
 import '../../routes/app_routes.dart';
 import '../auth/login_screen.dart';
@@ -20,7 +21,6 @@ import 'widgets/recommendation_section.dart';
 import 'widgets/section_header.dart';
 import 'widgets/settings_card.dart';
 import 'widgets/theme_section.dart';
-import '../../widgets/responsive_content.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});

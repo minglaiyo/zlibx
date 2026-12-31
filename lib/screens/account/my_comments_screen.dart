@@ -19,9 +19,9 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/gradient_app_bar.dart';
 import '../../widgets/loading_widget.dart';
 import '../../widgets/motion/motion.dart';
+import '../../widgets/responsive_content.dart';
 import 'comment_book_ref.dart';
 import 'comment_book_ref_controller.dart';
-import '../../widgets/responsive_content.dart';
 
 
 /// One comment the signed-in user posted, as shown on the website's

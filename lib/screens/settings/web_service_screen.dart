@@ -16,8 +16,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_metrics.dart';
 import '../../utils/app_snack.dart';
 import '../../utils/diagnostics.dart';
-import 'widgets/settings_card.dart';
 import '../../widgets/responsive_content.dart';
+import 'widgets/settings_card.dart';
 
 /// Settings → Web service.
 ///

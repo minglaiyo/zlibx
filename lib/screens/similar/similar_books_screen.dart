@@ -4,7 +4,6 @@ import 'package:olib_api_plugin/olib_api_plugin.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/display_book.dart';
-import '../../providers/settings_provider.dart';
 import '../../providers/zlibrary_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../theme/app_layout.dart';
@@ -91,11 +90,6 @@ class _SimilarBooksScreenState extends ConsumerState<SimilarBooksScreen> {
   Widget build(BuildContext context) {
     final args = widget.args;
     final l10n = AppLocalizations.of(context)!;
-    // 外观设置里的"书籍网格自适应列数"（默认关）：关掉时本页维持固定
-    // 两列、左右 16 的原样；打开时列数与留白都按网格宽度算（见下面
-    // LayoutBuilder 那一支）。
-    final adaptiveGrid = ref.watch(adaptiveGridProvider);
-
     return Scaffold(
       appBar: GradientAppBar(title: l10n.similarBooks),
       body: Column(
@@ -230,17 +224,10 @@ class _SimilarBooksScreenState extends ConsumerState<SimilarBooksScreen> {
                             : LayoutBuilder(
                                 builder: (context, constraints) {
                                   final width = constraints.maxWidth;
-                                  // 外观设置里的"书籍网格自适应列数"（默认关）：关掉时维持固定
-                                  // 两列、左右 16 的原样。列数问的是网格盒子自身的宽度，所以用
-                                  // LayoutBuilder 取约束而不是窗口宽——两者在测试里不等价。
-                                  final effectiveAdaptive =
-                                      AppLayout.useAdaptiveGrid(
-                                        adaptiveGrid,
-                                        width,
-                                      );
-                                  final gridGutter = effectiveAdaptive
-                                      ? AppLayout.pageGutter(width)
-                                      : 16.0;
+                                  // 列数与留白按网格盒子宽度算（LayoutBuilder
+                                  // 取约束而不是窗口宽）。
+                                  final gridGutter =
+                                      AppLayout.pageGutter(width);
                                   return GridView.builder(
                                     padding: EdgeInsets.fromLTRB(
                                       gridGutter,
@@ -248,21 +235,11 @@ class _SimilarBooksScreenState extends ConsumerState<SimilarBooksScreen> {
                                       gridGutter,
                                       16,
                                     ),
-                                    // 自适应档：列数 / 留白 / 间距 /
-                                    // 格高走 BookCard 那个工厂，和首页
-                                    // 同一套（手机 3 列）。关掉时是本页
-                                    // 原来的固定委托：两列、0.65。
-                                    gridDelegate: effectiveAdaptive
-                                        ? BookCard.adaptiveGridDelegate(
-                                            context,
-                                            width,
-                                          )
-                                        : const SliverGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: 2,
-                                            childAspectRatio: 0.65,
-                                            crossAxisSpacing: 12,
-                                            mainAxisSpacing: 12,
-                                          ),
+                                    gridDelegate:
+                                        BookCard.adaptiveGridDelegate(
+                                          context,
+                                          width,
+                                        ),
                                     itemCount: _books.length,
                                     itemBuilder: (context, index) {
                                       final book = _books[index];

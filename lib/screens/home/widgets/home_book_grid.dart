@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/feed_controller.dart';
-import '../../../providers/settings_provider.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_layout.dart';
 import '../../../widgets/book_card.dart';
@@ -43,10 +42,6 @@ class HomeBookGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 外观设置里的"书籍网格自适应列数"（默认关）。关掉时首页走 1.6.0
-    // 之前的老规则：左右留白固定 20、列数按卡片最大宽度 220 估——手机上
-    // 就是 2 列，逐像素和旧版一致。
-    final adaptive = ref.watch(adaptiveGridProvider);
     // topPadding reserves the floating glass header's height inside the
     // scrollable, so the grid scrolls underneath the header (blurred)
     // instead of starting below it.
@@ -55,11 +50,11 @@ class HomeBookGrid extends ConsumerWidget {
       // The spinner must appear below the floating glass header,
       // not behind it (the header paints on top of the grid).
       edgeOffset: topPadding,
-      child: _body(context, adaptive),
+      child: _body(context),
     );
   }
 
-  Widget _body(BuildContext context, bool adaptive) {
+  Widget _body(BuildContext context) {
     final books = feed.books;
     if (feed.error != null && books.isEmpty) {
       return _StatePane(
@@ -102,23 +97,15 @@ class HomeBookGrid extends ConsumerWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
 
-        // 列数和左右留白都问 AppLayout，传的都是网格盒子自身的宽度
-        // （留白在公式里扣）。自适应开 = 手机 3 列、平板按宽度加列、
-        // 留白随断点走；关 = 老规则，留白固定 20、列数按卡片最大宽度
-        // 220 估，与 1.6.0 之前的首页逐像素一致。
+        // 列数和左右留白都问 AppLayout，按网格盒子自身的宽度算：
+        // 手机 3 列起、宽度富余后按宽度加列，留白随断点走。
         const columnSpacing = AppLayout.gridSpacing;
-        // 平板宽度起强制自适应档（开关只管手机），见 useAdaptiveGrid。
-        final effectiveAdaptive = AppLayout.useAdaptiveGrid(adaptive, width);
-        final gutter = effectiveAdaptive
-            ? AppLayout.pageGutter(width)
-            : AppLayout.legacyGutter;
+        final gutter = AppLayout.pageGutter(width);
         final gridWidth = (width - gutter * 2).clamp(
           0.0,
           double.infinity,
         );
-        final columns = effectiveAdaptive
-            ? AppLayout.gridColumns(width)
-            : AppLayout.legacyGridColumns(gridWidth);
+        final columns = AppLayout.gridColumns(width);
         final cardWidth =
             ((gridWidth - columnSpacing * (columns - 1)) / columns).clamp(
               0.0,

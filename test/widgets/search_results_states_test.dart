@@ -57,7 +57,6 @@ void main() {
             return Scaffold(
               body: SearchBodyView(
                 l10n: l10n,
-                adaptiveGridColumns: false,
                 isQueryEmpty: isQueryEmpty,
                 categoryPicked: categoryPicked,
                 hasSearched: hasSearched,

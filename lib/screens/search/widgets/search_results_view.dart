@@ -48,12 +48,7 @@ class SearchResultsView extends StatelessWidget {
     this.isLoadingMore = false,
     this.isFullTextMode = false,
     this.isArticleMode = false,
-    this.adaptiveGridColumns = false,
   });
-
-  /// 外观设置里的"书籍网格自适应列数"（默认关），由 search_screen 读
-  /// provider 后传进来；只影响书本网格那一支，列表 / 全文 / 文章分支不动。
-  final bool adaptiveGridColumns;
 
   final AppLocalizations l10n;
 
@@ -245,30 +240,17 @@ class SearchResultsView extends StatelessWidget {
   }
 
   Widget _bookGrid(BuildContext context) {
-    // 外观设置里的"书籍网格自适应列数"（默认关）。关 = 原本那套按最大卡宽
-    // 220 估列数的委托，逐像素不变；开 = 与首页 / 热门 / 最新上架 / 同类
-    // 共用的那一个 [BookCard.adaptiveGridDelegate]。骨架网格
-    // （search_skeleton_grid.dart）走同样的分支，两处必须一起改，否则加载
-    // 完会看到列数跳一下。
+    // 与首页 / 热门 / 最新上架 / 同类共用的那一个
+    // [BookCard.adaptiveGridDelegate]，按宽度自适应。骨架网格
+    // （search_skeleton_grid.dart）走同一委托，加载完列数不跳。
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final effectiveAdaptive = AppLayout.useAdaptiveGrid(
-          adaptiveGridColumns,
-          width,
-        );
-        final gutter = effectiveAdaptive ? AppLayout.pageGutter(width) : 16.0;
+        final gutter = AppLayout.pageGutter(width);
         return GridView.builder(
           key: const ValueKey('grid'),
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 16),
-          gridDelegate: effectiveAdaptive
-              ? BookCard.adaptiveGridDelegate(context, width)
-              : const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 220,
-                  childAspectRatio: 0.60,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
+          gridDelegate: BookCard.adaptiveGridDelegate(context, width),
           itemCount: books.length + (isLoadingMore ? 1 : 0),
           itemBuilder: (context, index) {
             if (index >= books.length) {

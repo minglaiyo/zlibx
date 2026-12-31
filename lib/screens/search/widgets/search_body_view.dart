@@ -136,7 +136,6 @@ class SearchBodyView extends StatelessWidget {
   const SearchBodyView({
     super.key,
     required this.l10n,
-    required this.adaptiveGridColumns,
     required this.isQueryEmpty,
     required this.categoryPicked,
     required this.hasSearched,
@@ -169,7 +168,6 @@ class SearchBodyView extends StatelessWidget {
   });
 
   final AppLocalizations l10n;
-  final bool adaptiveGridColumns;
   final bool isQueryEmpty;
   final bool categoryPicked;
   final bool hasSearched;
@@ -217,7 +215,6 @@ class SearchBodyView extends StatelessWidget {
         child: ValueListenableBuilder<bool>(
           valueListenable: isListViewListenable,
           builder: (context, isListView, _) => SearchResultsView(
-            adaptiveGridColumns: adaptiveGridColumns,
             l10n: l10n,
             resultCount: resultCount,
             currentPage: currentPage,
@@ -256,7 +253,7 @@ class SearchBodyView extends StatelessWidget {
       );
     }
     if (isLoading) {
-      return SearchSkeletonGrid(adaptiveGridColumns: adaptiveGridColumns);
+      return const SearchSkeletonGrid();
     }
     if (loginRequired) {
       return EmptyState(

@@ -7,13 +7,10 @@ import '../../../widgets/cover_placeholder.dart';
 
 /// 从 search_screen 抽出的零状态段：搜索加载骨架网格。
 class SearchSkeletonGrid extends StatelessWidget {
-  const SearchSkeletonGrid({super.key, this.adaptiveGridColumns = false});
+  const SearchSkeletonGrid({super.key});
 
-  /// 与 SearchResultsView 的书本网格同一开关、同一分支：加载完成后
-  /// 列数不能跳一下。两个文件的 delegate 参数要改就一起改（自适应档直接
-  /// 共用 [BookCard.adaptiveGridDelegate]，不会各写一份跑偏）。
-  final bool adaptiveGridColumns;
-
+  /// 与 SearchResultsView 的书本网格共用 [BookCard.adaptiveGridDelegate]：
+  /// 加载完成后列数不能跳一下。
   @override
   Widget build(BuildContext context) {
     // 列数问 AppLayout，问的是网格盒子自身的宽度（LayoutBuilder 而不是
@@ -22,22 +19,11 @@ class SearchSkeletonGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final effectiveAdaptive = AppLayout.useAdaptiveGrid(
-          adaptiveGridColumns,
-          width,
-        );
-        final gutter = effectiveAdaptive ? AppLayout.pageGutter(width) : 16.0;
+        final gutter = AppLayout.pageGutter(width);
         return GridView.builder(
           physics: const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 16),
-          gridDelegate: effectiveAdaptive
-              ? BookCard.adaptiveGridDelegate(context, width)
-              : const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 220,
-                  childAspectRatio: 0.60,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
+          gridDelegate: BookCard.adaptiveGridDelegate(context, width),
           itemCount: 8,
           itemBuilder: (_, _) {
             // 骨架用已有的 CoverPlaceholder.shimmer（1500ms 渐变扫过），

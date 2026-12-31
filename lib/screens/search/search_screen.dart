@@ -279,10 +279,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       locale,
     );
     final isExternal = _controller.source != BookSource.zlibrary;
-    // 外观设置里的"书籍网格自适应列数"（默认关）。结果网格和它的加载
-    // 骨架共用同一个值。
-    final adaptiveGrid = ref.watch(adaptiveGridProvider);
-
     final view = SearchViewState.resolve(
       ref,
       mode: _controller.mode,
@@ -326,7 +322,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 child: SearchBodyView(
                   l10n: l10n,
-                  adaptiveGridColumns: adaptiveGrid,
                   isQueryEmpty: _isQueryEmpty,
                   categoryPicked: _filters.categoryId != null,
                   hasSearched: view.hasSearched,

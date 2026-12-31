@@ -67,33 +67,28 @@ class BookCard extends StatefulWidget {
   /// 大小行 + 内边距）在 1 倍字号下的内容高度，按系统字号缩放。
   static const double _gridInfoHeight = 116;
 
-  /// 封面宽高比，与 [BookCoverBackdrop] 保持一致。纯封面那两页（热门 /
-  /// 最新上架）关掉自适应时那份固定 delegate 也读这个数，比例只有一个
-  /// 来源。
+  /// 封面宽高比，与 [BookCoverBackdrop] 保持一致，比例只有一个来源。
   static const double coverAspectRatio = 0.7;
 
-  /// 带信息区的网格卡（最新上架 / 热门 / 同类 / 搜索结果）在自适应档下
-  /// 一格该多高。
+  /// 带信息区的网格卡（同类 / 搜索结果）一格该多高。
   ///
   /// 这些页面原本用固定的 `childAspectRatio`（0.65 / 0.60）：两列时卡片
   /// ≈183dp 宽，信息区之外还剩 ~164dp 封面，够用；一旦按首页的密度排到
   /// 三列（≈113dp 宽），同样的比例只给封面留下 192-116 ≈ 76dp，封面被
   /// 裁成一条横带。比例改成"封面按 0.7 给足 + 信息区按内容"，格子就长
-  /// 高了，列数可以和首页一致而封面不塌。关掉开关时这些页面仍走各自
-  /// 原来的固定比例，一格都不差。
+  /// 高了，列数可以和首页一致而封面不塌。
   static double gridHeightFor(BuildContext context, double width) =>
       width / coverAspectRatio +
       _gridInfoHeight *
           MediaQuery.textScalerOf(context).scale(_titleFontSize) /
           _titleFontSize;
 
-  /// 列表页网格（最新上架 / 热门 / 同类 / 搜索结果及其骨架）在自适应档
-  /// 下共用的委托。列数、留白、间距都问 [AppLayout]，和首页同一套规则，
-  /// 所以那个开关一开就是整站一起变；格高按 [gridHeightFor] 算。
+  /// 列表页网格（最新上架 / 热门 / 同类 / 搜索结果及其骨架）共用的
+  /// 委托。列数、留白、间距都问 [AppLayout]，全站按宽度自适应同一套
+  /// 规则；格高按 [gridHeightFor] 算。
   ///
   /// 做成一个工厂而不是五处抄写：这几页必须逐像素同步，搜索结果还有一
-  /// 份骨架要跟着它，抄一遍就多一处会漏的地方。关掉开关时各页仍用自己
-  /// 那份固定 delegate，不进这里。
+  /// 份骨架要跟着它，抄一遍就多一处会漏的地方。
   ///
   /// [coverOnly] 给的是纯封面那两页（最新上架 / 热门）：列数、留白、间距
   /// 一个字不改，只把格高从"封面 + 信息区"换成首页那条 `width / 0.7`

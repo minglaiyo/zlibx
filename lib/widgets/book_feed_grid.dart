@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
 import '../providers/feed_controller.dart';
-import '../providers/settings_provider.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_layout.dart';
 import '../utils/error_text.dart';
@@ -37,7 +36,6 @@ class BookFeedGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final adaptive = ref.watch(adaptiveGridProvider);
     final books = feed.books;
 
     Widget body;
@@ -103,32 +101,17 @@ class BookFeedGrid extends ConsumerWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
-            final effectiveAdaptive = AppLayout.useAdaptiveGrid(
-              adaptive,
-              width,
-            );
-            final gutter = effectiveAdaptive
-                ? AppLayout.pageGutter(width)
-                : 16.0;
+            final gutter = AppLayout.pageGutter(width);
             return GridView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 24),
-              // 自适应档：列数 / 留白 / 间距走 BookCard 那一个工厂，
-              // 和首页同一套规则（手机上就是 3 列），格高只给封面
-              // （coverOnly），信息区不再占高度。关掉时保持本页原来
-              // 的固定委托：两列、间距 12，比例换成纯封面的 0.7。
-              gridDelegate: effectiveAdaptive
-                  ? BookCard.adaptiveGridDelegate(
-                      context,
-                      width,
-                      coverOnly: true,
-                    )
-                  : const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: BookCard.coverAspectRatio,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
+              // 列数 / 留白 / 间距走 BookCard 那一个工厂，和首页同一套
+              // 按宽度自适应的规则，格高只给封面（coverOnly）。
+              gridDelegate: BookCard.adaptiveGridDelegate(
+                context,
+                width,
+                coverOnly: true,
+              ),
               itemCount: itemCount,
               itemBuilder: (context, index) {
                 if (index >= books.length) {

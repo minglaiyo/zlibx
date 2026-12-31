@@ -5,7 +5,6 @@ import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/models/display_book.dart';
 import 'package:zlibx/providers/feed_controller.dart';
-import 'package:zlibx/providers/settings_provider.dart';
 import 'package:zlibx/screens/popular/popular_books_screen.dart';
 import 'package:zlibx/theme/app_layout.dart';
 import 'package:zlibx/widgets/book_card.dart';
@@ -13,16 +12,6 @@ import 'package:zlibx/widgets/book_card.dart';
 /// [PopularBooksScreen] 的三态渲染与信息流行为：数据网格、空态、错误
 /// 态、上滑加载。popularFeedProvider 用固定 [FeedState] 的假控制器
 /// 覆盖，不触网络；封面走 example.invalid 快速失败到占位图。
-class _NoHiveAdaptive extends AdaptiveGridNotifier {
-  _NoHiveAdaptive(this._value);
-
-  final bool _value;
-
-  /// 自适应列数默认走 Hive 同步读；测试里不初始化 Hive，直接给要验的那档。
-  @override
-  bool build() => _value;
-}
-
 List<DisplayBook> _fakeBooks() => [
   for (var i = 1; i <= 6; i++)
     Book(
@@ -71,7 +60,6 @@ Future<void> _pump(
   WidgetTester tester, {
   required FeedState state,
   required PopularFeedController Function() controller,
-  bool adaptive = false,
   Size surface = const Size(800, 1600),
 }) async {
   await tester.binding.setSurfaceSize(surface);
@@ -80,7 +68,6 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         popularFeedProvider.overrideWith(controller),
-        adaptiveGridProvider.overrideWith(() => _NoHiveAdaptive(adaptive)),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -131,28 +118,31 @@ void main() {
     );
   });
 
-  testWidgets('关掉自适应：格比例就是封面 0.7，没有信息区那一档', (tester) async {
-    // 钉手机宽度：800dp 平板会强制自适应档（mainAxisExtent 定格高，
-    // childAspectRatio 回默认 1.0），这条验的是手机关开关的旧语义。
+  testWidgets('手机按宽度自适应：三列，格高只给封面', (tester) async {
     await _pump(
       tester,
       state: _dataState(),
       controller: () => _FixedFeed(_dataState()),
       surface: const Size(360, 800),
     );
-    final fixed =
+    final delegate =
         tester.widget<GridView>(find.byType(GridView)).gridDelegate
             as SliverGridDelegateWithFixedCrossAxisCount;
-    expect(fixed.childAspectRatio, BookCard.coverAspectRatio);
+    expect(delegate.crossAxisCount, 3);
+    final cellWidth =
+        (360 -
+                2 * AppLayout.pageGutter(360) -
+                AppLayout.gridSpacing * 2) /
+            3;
+    expect(delegate.mainAxisExtent, BookCard.compactHeightFor(cellWidth));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('打开自适应：格高换成首页纯封面那档，不再带信息区', (tester) async {
+  testWidgets('格高是首页纯封面那档，不带信息区', (tester) async {
     await _pump(
       tester,
       state: _dataState(),
       controller: () => _FixedFeed(_dataState()),
-      adaptive: true,
       surface: const Size(411, 900),
     );
     final adaptive =
@@ -178,7 +168,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('自适应列数关掉（默认）：800dp 平板强制自适应五列', (tester) async {
+  testWidgets('800dp 平板按宽度排五列', (tester) async {
     await _pump(
       tester,
       state: _dataState(),
@@ -188,12 +178,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('自适应列数打开：800dp 上排五列，卡片不溢出', (tester) async {
+  testWidgets('800dp 上排五列，卡片不溢出', (tester) async {
     await _pump(
       tester,
       state: _dataState(),
       controller: () => _FixedFeed(_dataState()),
-      adaptive: true,
     );
     // 与首页同一条规则：800dp 内容 736dp，按 112dp 的下限排五列
     // （每格 ≈134dp）。
@@ -201,14 +190,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('自适应列数打开：360dp 手机上也是三列', (tester) async {
+  testWidgets('360dp 手机上也是三列', (tester) async {
     // 这类卡片以前在手机上恒 2 列（怕窄格把封面压成一条）；现在整页就是
     // 纯封面 + 评分，格高按封面 0.7 算，密度和首页对齐，三列不溢出。
     await _pump(
       tester,
       state: _dataState(),
       controller: () => _FixedFeed(_dataState()),
-      adaptive: true,
       surface: const Size(360, 800),
     );
     expect(_gridColumns(tester), 3);
@@ -250,13 +238,13 @@ void main() {
 
   testWidgets('信息流：hasMore 时尾部有加载行，滚到底触发 loadMore', (tester) async {
     final controller = _CountingLoadMore(_dataState(hasMore: true));
-    // 钉手机宽度：800dp 平板 5 列时 6 本书两行塞满一屏，拖不动、
-    // 触发不了 loadMore；手机 2 列才滚得起来。
+    // 钉小高度手机面：默认 800x1600 平板面 5 列时 6 本书两行塞满
+    // 一屏拖不动；360x500 三列三行超出视口，才滚得起来触发 loadMore。
     await _pump(
       tester,
       state: _dataState(hasMore: true),
       controller: () => controller,
-      surface: const Size(360, 800),
+      surface: const Size(360, 500),
     );
     // hasMore 才有多出来的那格（此时 isLoadingMore=false，格子内容是
     // 一个收起的 SizedBox，但它的存在占住了网格的 itemCount）。

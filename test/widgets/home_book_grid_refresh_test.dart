@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/models/display_book.dart';
 import 'package:zlibx/providers/feed_controller.dart';
-import 'package:zlibx/providers/settings_provider.dart';
 import 'package:zlibx/screens/home/widgets/home_book_grid.dart';
 import 'package:zlibx/widgets/book_card.dart';
 
@@ -18,13 +17,6 @@ import 'package:zlibx/widgets/book_card.dart';
 /// 多少次都不会重新拉取，错误态又没有重试按钮，首页等于关死在错误页上。
 /// 这条测试守的就是"每一档都拉得动"，因为它出问题时整站照跑，只有真机
 /// 下拉才看得出来。
-class _NoHiveAdaptive extends AdaptiveGridNotifier {
-  /// 列数设置默认走 Hive 同步读；测试里不初始化 Hive，直接给默认那一档
-  /// （自适应关掉 = 旧版排布）。
-  @override
-  bool build() => false;
-}
-
 List<DisplayBook> _books(int n) => [
   for (var i = 1; i <= n; i++)
     DisplayBook(
@@ -46,9 +38,6 @@ Future<void> _pump(WidgetTester tester, FeedState feed) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        adaptiveGridProvider.overrideWith(_NoHiveAdaptive.new),
-      ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

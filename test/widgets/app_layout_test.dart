@@ -4,31 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/models/display_book.dart';
 import 'package:zlibx/providers/feed_controller.dart';
-import 'package:zlibx/providers/settings_provider.dart';
 import 'package:zlibx/screens/home/widgets/home_book_grid.dart';
 import 'package:zlibx/theme/app_layout.dart';
 import 'package:zlibx/widgets/book_card.dart';
 
 /// 自适应网格：列数公式（纯函数）+ 首页网格真的按公式排（widget）。
-///
-/// 这个开关有两档，两档都得钉住：
-/// * 关（默认）= 1.6.0 之前的排布。首页走 `legacyGridColumns`，它就是
-///   `SliverGridDelegateWithMaxCrossAxisExtent` 内部那个 ceil 公式，所以
-///   升级上去看不到任何变化——把公式改回 floor，下面那两条 legacy 断言
-///   立刻变红。
-/// * 开 = 全站一套规则：列数、留白、间距都问 [AppLayout]，首页的纯封面
-///   卡和列表页带书名信息的卡排同样的列数（手机 3 列起），只有格高按
-///   卡片种类分开——见 [BookCard.gridHeightFor]。
-/// 列数错了不会崩，只是整站看起来不对，所以公式和渲染两头都要钉住。
-class _NoHiveAdaptive extends AdaptiveGridNotifier {
-  _NoHiveAdaptive(this._value);
-
-  final bool _value;
-
-  /// 列数设置默认走 Hive 同步读；测试里不初始化 Hive，直接给要验的那一档。
-  @override
-  bool build() => _value;
-}
+/// 全站统一按宽度自适应，手机与平板同一套规则，没有开关档位：
+/// 列数、留白、间距都问 [AppLayout]，只有格高按卡片种类分开。
 
 List<DisplayBook> _books(int n) => [
   for (var i = 1; i <= n; i++)
@@ -48,16 +30,12 @@ List<DisplayBook> _books(int n) => [
 Future<int> _pumpGrid(
   WidgetTester tester, {
   required Size surface,
-  required bool adaptive,
   int count = 6,
 }) async {
   await tester.binding.setSurfaceSize(surface);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        adaptiveGridProvider.overrideWith(() => _NoHiveAdaptive(adaptive)),
-      ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -168,40 +146,12 @@ void main() {
     });
   });
 
-  group('AppLayout.legacyGridColumns（开关关掉那一档）', () {
-    test('ceil 公式：手机上就是两列', () {
-      // 与 SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:
-      // 220, crossAxisSpacing: 16) 的 getLayout 逐像素同源：ceil，最少 1。
-      expect(AppLayout.legacyGridColumns(320), 2); // 360dp - 2*20
-      expect(AppLayout.legacyGridColumns(371), 2); // 411dp - 2*20
-      expect(AppLayout.legacyGridColumns(200), 1);
-      expect(AppLayout.legacyGridColumns(0), 1);
-    });
-
-    test('平板宽度上老规则也会加列', () {
-      // 首页 1.6.0 在大屏上本来就是多列的，关档不是"永远两列"。
-      expect(AppLayout.legacyGridColumns(560), 3); // 600dp - 2*20
-      expect(AppLayout.legacyGridColumns(860), 4); // 900dp - 2*20
-    });
-  });
-
-  group('AppLayout.useAdaptiveGrid（开关只管手机）', () {
-    test('手机宽度跟随开关', () {
-      expect(AppLayout.useAdaptiveGrid(false, 411), isFalse);
-      expect(AppLayout.useAdaptiveGrid(true, 411), isTrue);
-      expect(AppLayout.useAdaptiveGrid(false, 599), isFalse);
-    });
-
-    test('平板宽度起强制自适应', () {
-      expect(AppLayout.useAdaptiveGrid(false, 600), isTrue);
-      expect(AppLayout.useAdaptiveGrid(false, 1280), isTrue);
-    });
-  });
-
   group('AppLayout.shelfGridColumns（书单详情书架）', () {
-    test('手机恒三列', () {
+    test('手机按宽度算，下限三列', () {
+      expect(AppLayout.shelfGridColumns(328), 3); // 360 - 32，下限
       expect(AppLayout.shelfGridColumns(379), 3); // 411 - 32 padding
-      expect(AppLayout.shelfGridColumns(567), 3);
+      expect(AppLayout.shelfGridColumns(468), 4); // 500 宽手机已加列
+      expect(AppLayout.shelfGridColumns(567), 4);
     });
 
     test('平板按约 115dp 一格加列，封顶八列', () {
@@ -219,48 +169,21 @@ void main() {
     expect(AppLayout.pageGutter(1240), 48);
   });
 
-  group('首页网格真的按开关排', () {
-    testWidgets('关掉时 360dp：两列（旧版观感）', (tester) async {
+  group('首页网格按宽度自适应', () {
+    testWidgets('360dp 手机：三列，卡片不溢出', (tester) async {
       final columns = await _pumpGrid(
         tester,
         surface: const Size(360, 800),
-        adaptive: false,
-      );
-      expect(columns, 2);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('关掉时 900dp：平板强制自适应档，六列（issue #130）', (
-      tester,
-    ) async {
-      final columns = await _pumpGrid(
-        tester,
-        surface: const Size(900, 1600),
-        adaptive: false,
-      );
-      expect(columns, 6);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('打开时 360dp：三列，卡片不溢出', (tester) async {
-      // 360 是会被 ceil 公式打回两列的那一档（411 恰好还能塞下三列），
-      // 所以用 360 验渲染，不只验公式。
-      final columns = await _pumpGrid(
-        tester,
-        surface: const Size(360, 800),
-        adaptive: true,
       );
       expect(columns, 3);
       expect(find.byType(BookCard), findsWidgets);
-      // 三列密度（卡片 ≈101dp）下不许出现 RenderFlex 溢出。
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('打开时 900dp：六列', (tester) async {
+    testWidgets('900dp 平板：六列（issue #130）', (tester) async {
       final columns = await _pumpGrid(
         tester,
         surface: const Size(900, 1600),
-        adaptive: true,
       );
       expect(columns, 6);
       expect(tester.takeException(), isNull);

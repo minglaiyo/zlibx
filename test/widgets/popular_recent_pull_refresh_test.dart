@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
-import 'package:zlibx/providers/settings_provider.dart';
 import 'package:zlibx/providers/zlibrary_provider.dart';
 import 'package:zlibx/screens/popular/popular_books_screen.dart';
 import 'package:zlibx/screens/recent/recent_books_screen.dart';
@@ -16,15 +15,6 @@ import 'package:zlibx/screens/recent/recent_books_screen.dart';
 /// 控制器逻辑（累积 / 去重 / 收口）在 feed_controller_test.dart 里数；
 /// 这里数 UI 手势真的接到控制器上：数据态下拉重拉、卡在加载档也能下拉、
 /// 错误态下拉重试、上滑到底真的追加下一页。
-class _NoHiveAdaptive extends AdaptiveGridNotifier {
-  _NoHiveAdaptive(this._value);
-
-  final bool _value;
-
-  @override
-  bool build() => _value;
-}
-
 Book _book(int id) => Book(id: id, title: '书$id');
 
 /// 假接口：热门快照 + popular 搜索续页 + date 搜索分页都可配，按序
@@ -96,7 +86,6 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         zlibraryApiProvider.overrideWithValue(api),
-        adaptiveGridProvider.overrideWith(() => _NoHiveAdaptive(false)),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

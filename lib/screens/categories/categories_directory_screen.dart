@@ -9,6 +9,7 @@ import '../../screens/search/search_screen.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_widget.dart';
 import '../../widgets/motion/motion.dart';
+import '../../widgets/responsive_content.dart';
 
 
 /// 分类目录树（方案 F1）：站点 `/categories` 页的树形浏览。顶级分类
@@ -25,7 +26,7 @@ class CategoriesDirectoryScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.categoriesDirectory)),
-      body: directoryAsync.when(
+      body: ResponsiveContent(child: directoryAsync.when(
         loading: () => LoadingWidget.page(message: l10n.loading),
         error: (error, _) => EmptyState(
           icon: Icons.wifi_off_rounded,
@@ -56,7 +57,7 @@ class CategoriesDirectoryScreen extends ConsumerWidget {
             ),
           );
         },
-      ),
+      )),
     );
   }
 }

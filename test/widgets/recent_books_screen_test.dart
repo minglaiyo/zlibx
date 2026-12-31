@@ -5,7 +5,6 @@ import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:zlibx/l10n/generated/app_localizations.dart';
 import 'package:zlibx/models/display_book.dart';
 import 'package:zlibx/providers/feed_controller.dart';
-import 'package:zlibx/providers/settings_provider.dart';
 import 'package:zlibx/screens/recent/recent_books_screen.dart';
 import 'package:zlibx/theme/app_layout.dart';
 import 'package:zlibx/widgets/book_card.dart';
@@ -13,16 +12,6 @@ import 'package:zlibx/widgets/book_card.dart';
 /// [RecentBooksScreen] 的三态渲染与信息流行为：数据网格、空态、错误
 /// 态、上滑加载。recentFeedProvider 用固定 [FeedState] 的假控制器覆盖，
 /// 不触网络；封面走 example.invalid 快速失败到占位图。
-class _NoHiveAdaptive extends AdaptiveGridNotifier {
-  _NoHiveAdaptive(this._value);
-
-  final bool _value;
-
-  /// 自适应列数默认走 Hive 同步读；测试里不初始化 Hive，直接给要验的那档。
-  @override
-  bool build() => _value;
-}
-
 /// 固定状态的假控制器：build 只回预设的 [FeedState]。
 class _FixedFeed extends RecentFeedController {
   _FixedFeed(this._state);
@@ -60,7 +49,6 @@ List<DisplayBook> _fakeBooks() => [
 Future<void> _pump(
   WidgetTester tester, {
   required FeedState state,
-  bool adaptive = false,
   Size surface = const Size(800, 1600),
 }) async {
   await tester.binding.setSurfaceSize(surface);
@@ -69,7 +57,6 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         recentFeedProvider.overrideWith(() => _FixedFeed(state)),
-        adaptiveGridProvider.overrideWith(() => _NoHiveAdaptive(adaptive)),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -114,20 +101,29 @@ void main() {
     );
   });
 
-  testWidgets('关掉自适应：格比例就是封面 0.7，没有信息区那一档', (tester) async {
-    await _pump(tester, state: _dataState());
-    final fixed =
-        tester.widget<GridView>(find.byType(GridView)).gridDelegate
-            as SliverGridDelegateWithFixedCrossAxisCount;
-    expect(fixed.childAspectRatio, BookCard.coverAspectRatio);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('打开自适应：格高换成首页纯封面那档，不再带信息区', (tester) async {
+  testWidgets('手机按宽度自适应：三列，格高只给封面', (tester) async {
     await _pump(
       tester,
       state: _dataState(),
-      adaptive: true,
+      surface: const Size(360, 800),
+    );
+    final delegate =
+        tester.widget<GridView>(find.byType(GridView)).gridDelegate
+            as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 3);
+    final cellWidth =
+        (360 -
+                2 * AppLayout.pageGutter(360) -
+                AppLayout.gridSpacing * 2) /
+            3;
+    expect(delegate.mainAxisExtent, BookCard.compactHeightFor(cellWidth));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('格高是首页纯封面那档，不带信息区', (tester) async {
+    await _pump(
+      tester,
+      state: _dataState(),
       surface: const Size(411, 900),
     );
     final adaptive =
@@ -153,27 +149,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('自适应列数关掉（默认）：800dp 上仍是两列', (tester) async {
+  testWidgets('800dp 平板按宽度排五列', (tester) async {
     await _pump(tester, state: _dataState());
-    expect(_gridColumns(tester), 2);
+    expect(_gridColumns(tester), 5);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('自适应列数打开：800dp 上排五列，卡片不溢出', (tester) async {
-    await _pump(tester, state: _dataState(), adaptive: true);
+  testWidgets('800dp 上排五列，卡片不溢出', (tester) async {
+    await _pump(tester, state: _dataState());
     // 与首页同一条规则：800dp 内容 736dp，按 112dp 的下限排五列
     // （每格 ≈134dp）。
     expect(_gridColumns(tester), 5);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('自适应列数打开：360dp 手机上也是三列', (tester) async {
+  testWidgets('360dp 手机上也是三列', (tester) async {
     // 这类卡片以前在手机上恒 2 列（怕窄格把封面压成一条）；现在整页就是
     // 纯封面 + 评分，格高按封面 0.7 算，密度和首页对齐，三列不溢出。
     await _pump(
       tester,
       state: _dataState(),
-      adaptive: true,
       surface: const Size(360, 800),
     );
     expect(_gridColumns(tester), 3);

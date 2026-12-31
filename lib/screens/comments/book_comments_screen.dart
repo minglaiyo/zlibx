@@ -16,6 +16,7 @@ import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/gradient_app_bar.dart';
 import '../../widgets/loading_widget.dart';
+import '../../widgets/responsive_content.dart';
 import 'controllers/book_comments_controller.dart';
 import 'widgets/book_context_header.dart';
 import 'widgets/comment_composer.dart';
@@ -158,7 +159,7 @@ class _BookCommentsScreenState extends ConsumerState<BookCommentsScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: GradientAppBar(title: l10n.comments),
-      body: ListenableBuilder(
+      body: ResponsiveContent(child: ListenableBuilder(
         listenable: _c,
         builder: (context, _) {
           final c = _c;
@@ -189,7 +190,7 @@ class _BookCommentsScreenState extends ConsumerState<BookCommentsScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 

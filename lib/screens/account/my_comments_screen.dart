@@ -19,6 +19,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/gradient_app_bar.dart';
 import '../../widgets/loading_widget.dart';
 import '../../widgets/motion/motion.dart';
+import '../../widgets/responsive_content.dart';
 import 'comment_book_ref.dart';
 import 'comment_book_ref_controller.dart';
 
@@ -291,7 +292,7 @@ class _MyCommentsScreenState extends ConsumerState<MyCommentsScreen> {
     return Scaffold(
       appBar: GradientAppBar(title: l10n.myComments),
       // loading → 登录态 → 空态 → 列表：统一淡入淡出（此前硬切）。
-      body: MotionSwitch(child: body),
+      body: MotionSwitch(child: ResponsiveContent(child: body)),
     );
   }
 }

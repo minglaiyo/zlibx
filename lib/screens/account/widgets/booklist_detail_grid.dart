@@ -2,10 +2,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 
+import '../../../theme/app_layout.dart';
 import '../../../utils/cover_cache.dart';
 import '../../../widgets/motion/entrance.dart';
 
-/// 书架网格的固定委托:窄屏 3 列、700 起 4 列、1000 起 5 列;
+/// 书架网格委托:手机 3 列,平板起按约 115dp 一格加列(封顶 8),
+/// 与「我的图书馆」书架同密度,见 [AppLayout.shelfGridColumns];
 /// 格高 = 矮封面 + 三行文字(随系统字号缩放)。[width] 传不含
 /// 页面 padding 的可视宽(SliverLayoutBuilder 的 crossAxisExtent)。
 /// 原 _shelfGridDelegate，P1-4 拆出并公开（仅改名与文件位置）。
@@ -13,11 +15,7 @@ SliverGridDelegate booklistShelfGridDelegate(
   BuildContext context,
   double width,
 ) {
-  final columns = width >= 1000
-      ? 5
-      : width >= 700
-      ? 4
-      : 3;
+  final columns = AppLayout.shelfGridColumns(width);
   const spacing = 12.0;
   const rowGap = 18.0;
   final cell = (width - spacing * (columns - 1)) / columns;

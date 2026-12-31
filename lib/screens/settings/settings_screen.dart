@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/responsive_content.dart';
 import '../../widgets/update_dialog.dart';
 import '../../routes/app_routes.dart';
 import '../auth/login_screen.dart';
@@ -46,7 +47,7 @@ class SettingsScreen extends ConsumerWidget {
         // of scaffold background above the pill. (AccountScreen
         // already does this.)
         bottom: false,
-        child: ListView(
+        child: ResponsiveContent(child: ListView(
           // Bottom 128 = 32 gap + 96 floating-nav clearance, reserved
           // inside the list (like the home grid) so items scroll
           // behind the pill instead of stopping at a blank band.
@@ -147,7 +148,7 @@ class SettingsScreen extends ConsumerWidget {
             // ── About ────────────────────────────────────────────────
             const AboutSection(),
           ],
-        ),
+        )),
       ),
     );
   }

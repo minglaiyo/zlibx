@@ -9,6 +9,7 @@ import '../../widgets/book_list_tile.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_widget.dart';
 import '../../widgets/motion/motion.dart';
+import '../../widgets/responsive_content.dart';
 
 
 /// 作者聚合页（方案 F2）：站点 `/author/{名}` 的分页书列表。进入即
@@ -60,7 +61,7 @@ class _AuthorScreenState extends ConsumerState<AuthorScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.author, maxLines: 1)),
-      body: _buildBody(context, l10n, state),
+      body: ResponsiveContent(child: _buildBody(context, l10n, state)),
     );
   }
 

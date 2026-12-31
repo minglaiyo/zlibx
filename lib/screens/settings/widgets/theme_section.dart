@@ -68,7 +68,6 @@ class AppearanceSheet extends ConsumerWidget {
     final blurEnabled = ref.watch(blurEnabledProvider);
     final floatingNav = ref.watch(floatingNavProvider);
     final hideNavOnScroll = ref.watch(hideNavOnScrollProvider);
-    final adaptiveGrid = ref.watch(adaptiveGridProvider);
     final collapseDetailDescription = ref.watch(detailQuickActionsUpProvider);
     final t = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
@@ -153,24 +152,6 @@ class AppearanceSheet extends ConsumerWidget {
                       .setHideNavOnScroll(value);
                 }
               : null,
-        ),
-        // 书籍网格的排布方式：一个开关管全站网格的列数、留白与格高
-        // （默认关，关掉就是 1.6.0 之前的样子）。
-        SwitchListTile(
-          title: Text(t.adaptiveGridColumns),
-          subtitle: Text(
-            t.adaptiveGridColumnsDesc,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
-          value: adaptiveGrid,
-          activeThumbColor: cs.primary,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-          isThreeLine: true,
-          onChanged: (value) {
-            ref.read(adaptiveGridProvider.notifier).setAdaptive(value);
-          },
         ),
         SwitchListTile(
           title: Text(t.collapseDetailDescription),

@@ -16,6 +16,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_metrics.dart';
 import '../../utils/app_snack.dart';
 import '../../utils/diagnostics.dart';
+import '../../widgets/responsive_content.dart';
 import 'widgets/settings_card.dart';
 
 /// Settings → Web service.
@@ -291,7 +292,7 @@ class _WebServiceScreenState extends ConsumerState<WebServiceScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t.webService)),
-      body: ListView(
+      body: ResponsiveContent(child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           _statusCard(t, cs, running),
@@ -304,7 +305,7 @@ class _WebServiceScreenState extends ConsumerState<WebServiceScreen> {
             _selfCheckCard(t),
           ],
         ],
-      ),
+      )),
     );
   }
 

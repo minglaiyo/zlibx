@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
 import '../providers/feed_controller.dart';
-import '../providers/settings_provider.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_layout.dart';
 import '../utils/error_text.dart';
@@ -37,7 +36,6 @@ class BookFeedGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final adaptive = ref.watch(adaptiveGridProvider);
     final books = feed.books;
 
     Widget body;
@@ -90,12 +88,20 @@ class BookFeedGrid extends ConsumerWidget {
           // R3: 提前量按视口高度算（1.5 屏）——封面网格一行约
           // 220~260dp，固定 600dp 只有 2.5 行的提前量，快速滑动或
           // 慢网时会滑到底看到转圈。
+          // 提前量封顶为可滚距离的一半：短网格（自适应列数变多后
+          // 20 本只剩几百 dp 可滚）1.5 屏提前量比 maxScrollExtent
+          // 还大，顶部下拉回弹落回 0 也满足"接近底部"，loadMore 被
+          // 连环误触（最新页下拉刷新计数 2 变 8）。封顶后顶部恒不
+          // 触发，滚过一半才预取；长列表仍是 1.5 屏提前量。
+          final maxExtent = notification.metrics.maxScrollExtent;
           final prefetchThreshold =
-              notification.metrics.viewportDimension * 1.5;
+              notification.metrics.viewportDimension * 1.5 < maxExtent / 2
+                  ? notification.metrics.viewportDimension * 1.5
+                  : maxExtent / 2;
           if (feed.hasMore &&
-              notification.metrics.maxScrollExtent > 0 &&
-              notification.metrics.pixels >
-                  notification.metrics.maxScrollExtent - prefetchThreshold) {
+              maxExtent > 0 &&
+              notification.metrics.pixels > 0 &&
+              notification.metrics.pixels > maxExtent - prefetchThreshold) {
             onLoadMore();
           }
           return false;
@@ -103,26 +109,17 @@ class BookFeedGrid extends ConsumerWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
-            final gutter = adaptive ? AppLayout.pageGutter(width) : 16.0;
+            final gutter = AppLayout.pageGutter(width);
             return GridView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 24),
-              // 自适应档：列数 / 留白 / 间距走 BookCard 那一个工厂，
-              // 和首页同一套规则（手机上就是 3 列），格高只给封面
-              // （coverOnly），信息区不再占高度。关掉时保持本页原来
-              // 的固定委托：两列、间距 12，比例换成纯封面的 0.7。
-              gridDelegate: adaptive
-                  ? BookCard.adaptiveGridDelegate(
-                      context,
-                      width,
-                      coverOnly: true,
-                    )
-                  : const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: BookCard.coverAspectRatio,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
+              // 列数 / 留白 / 间距走 BookCard 那一个工厂，和首页同一套
+              // 按宽度自适应的规则，格高只给封面（coverOnly）。
+              gridDelegate: BookCard.adaptiveGridDelegate(
+                context,
+                width,
+                coverOnly: true,
+              ),
               itemCount: itemCount,
               itemBuilder: (context, index) {
                 if (index >= books.length) {

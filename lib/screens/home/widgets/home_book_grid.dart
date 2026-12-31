@@ -117,10 +117,18 @@ class HomeBookGrid extends ConsumerWidget {
             // maxScrollExtent > 0：列表真的可滚才谈得上"接近底部"——
             // 短列表（max=0）连拖拽回弹落回 0 的那一帧都会进这个分支，
             // 会把 loadMore 连环误触。
+            // 提前量封顶为可滚距离的一半（同 BookFeedGrid）：短网格
+            // 600dp 提前量超过 maxScrollExtent 时，顶部下拉回弹也会
+            // 误触 loadMore。
+            final maxExtent = notification.metrics.maxScrollExtent;
+            final prefetchThreshold = maxExtent / 2 < 600
+                ? maxExtent / 2
+                : 600.0;
             if (feed.hasMore &&
-                notification.metrics.maxScrollExtent > 0 &&
+                maxExtent > 0 &&
+                notification.metrics.pixels > 0 &&
                 notification.metrics.pixels >
-                    notification.metrics.maxScrollExtent - 600) {
+                    maxExtent - prefetchThreshold) {
               onLoadMore();
             }
             return false;

@@ -10,6 +10,7 @@ import '../../services/error_report/error_report_formatter.dart';
 import '../../services/error_report/error_report_models.dart';
 import '../../services/error_report/error_reporter.dart';
 import '../../utils/app_snack.dart';
+import '../../widgets/responsive_content.dart';
 
 class ErrorReportsScreen extends StatefulWidget {
   const ErrorReportsScreen({super.key});
@@ -92,7 +93,7 @@ class _ErrorReportsScreenState extends State<ErrorReportsScreen> {
           ],
         ),
       ),
-      body: _reports.isEmpty
+      body: ResponsiveContent(child: _reports.isEmpty
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -137,7 +138,7 @@ class _ErrorReportsScreenState extends State<ErrorReportsScreen> {
                   ),
                 ),
               ],
-            ),
+            )),
     );
   }
 

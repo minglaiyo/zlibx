@@ -103,7 +103,13 @@ class BookFeedGrid extends ConsumerWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
-            final gutter = adaptive ? AppLayout.pageGutter(width) : 16.0;
+            final effectiveAdaptive = AppLayout.useAdaptiveGrid(
+              adaptive,
+              width,
+            );
+            final gutter = effectiveAdaptive
+                ? AppLayout.pageGutter(width)
+                : 16.0;
             return GridView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 24),
@@ -111,7 +117,7 @@ class BookFeedGrid extends ConsumerWidget {
               // 和首页同一套规则（手机上就是 3 列），格高只给封面
               // （coverOnly），信息区不再占高度。关掉时保持本页原来
               // 的固定委托：两列、间距 12，比例换成纯封面的 0.7。
-              gridDelegate: adaptive
+              gridDelegate: effectiveAdaptive
                   ? BookCard.adaptiveGridDelegate(
                       context,
                       width,

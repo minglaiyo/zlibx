@@ -29,8 +29,8 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('关掉时保持旧的按最大卡宽估列数的委托', (tester) async {
-    await _pump(tester, adaptive: false);
+  testWidgets('关掉时手机保持旧的按最大卡宽估列数的委托', (tester) async {
+    await _pump(tester, adaptive: false, surface: const Size(411, 900));
     final delegate =
         tester.widget<GridView>(find.byType(GridView)).gridDelegate;
     expect(delegate, isA<SliverGridDelegateWithMaxCrossAxisExtent>());
@@ -39,6 +39,14 @@ void main() {
           .maxCrossAxisExtent,
       AppLayout.legacyMaxCardWidth,
     );
+  });
+
+  testWidgets('关掉时 800dp 平板强制自适应委托', (tester) async {
+    await _pump(tester, adaptive: false, surface: const Size(800, 1200));
+    final delegate =
+        tester.widget<GridView>(find.byType(GridView)).gridDelegate
+            as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, AppLayout.gridColumns(800));
   });
 
   testWidgets('打开时 360dp 手机排三列（和首页同一档密度）', (tester) async {

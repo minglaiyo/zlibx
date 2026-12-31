@@ -8,6 +8,7 @@ import '../../routes/app_routes.dart';
 import '../../widgets/booklist_card.dart' show BooklistSkeletonList;
 import '../../widgets/booklist_quick_actions_sheet.dart';
 import '../../widgets/booklist_tile.dart';
+import '../../widgets/responsive_content.dart';
 
 /// 路由参数：书的详情页路径（附加字段抓取键）。数据不再由详情页
 /// 预取带来——用户定稿 2026-11-20：详情页只显示静态入口，点进来
@@ -82,7 +83,7 @@ class RelatedBooklistsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.relatedBooklists)),
-      body: SafeArea(child: body),
+      body: SafeArea(child: ResponsiveContent(child: body)),
     );
   }
 }

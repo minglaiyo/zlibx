@@ -16,6 +16,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/gradient_app_bar.dart';
 import '../../widgets/loading_widget.dart';
 import '../../widgets/motion/motion.dart';
+import '../../widgets/responsive_content.dart';
 
 
 /// 浏览历史（本地）：站内书详情页的最近打开记录，每次打开置顶
@@ -87,7 +88,7 @@ class _ViewHistoryScreenState extends State<ViewHistoryScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<({Book book, DateTime viewedAt})>>(
+      body: ResponsiveContent(child: FutureBuilder<List<({Book book, DateTime viewedAt})>>(
         future: _entries,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -139,7 +140,7 @@ class _ViewHistoryScreenState extends State<ViewHistoryScreen> {
             },
           );
         },
-      ),
+      )),
     );
   }
 }

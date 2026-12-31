@@ -35,6 +35,25 @@ abstract final class AppLayout {
   /// 老规则：首页左右留白固定 20，不分档。
   static const double legacyGutter = 20;
 
+  /// 列表 / 详情 / 设置等单列页面的内容最大宽度。宽屏限宽居中，
+  /// 避免一行拉满整个平板；手机宽度小于此值，表现不变。
+  static const double contentMaxWidth = 840;
+
+  /// 网格是否走自适应档：开关打开，或窗口已达平板宽度（>=600）。
+  /// 开关语义保留给手机（关=旧排布、开=3 列密度）；平板上即使
+  /// 开关关着也按宽度加列，否则热门/同类固定 2 列、首页/搜索
+  /// 老规则大卡，在平板上只显示很少内容（issue #130）。
+  static bool useAdaptiveGrid(bool switchOn, double width) =>
+      switchOn || width >= AppBreakpoints.medium;
+
+  /// 书单详情书架网格列数（内容宽已扣页面左右 padding）。
+  /// 手机（内容宽 <568，即窗口 <600）恒 3 列与旧版一致；平板起
+  /// 按约 115dp 一格加列，与「我的图书馆」书架同一密度，封顶 8。
+  static int shelfGridColumns(double contentWidth) {
+    if (contentWidth < AppBreakpoints.medium - 32) return 3;
+    return (contentWidth / 115).floor().clamp(3, maxGridColumns).toInt();
+  }
+
   /// 自适应档下网格（及首页悬浮头部）的左右留白。
   static double pageGutter(double width) {
     if (width >= AppBreakpoints.expanded) return 48;

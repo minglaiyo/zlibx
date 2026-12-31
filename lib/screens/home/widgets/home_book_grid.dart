@@ -107,14 +107,16 @@ class HomeBookGrid extends ConsumerWidget {
         // 留白随断点走；关 = 老规则，留白固定 20、列数按卡片最大宽度
         // 220 估，与 1.6.0 之前的首页逐像素一致。
         const columnSpacing = AppLayout.gridSpacing;
-        final gutter = adaptive
+        // 平板宽度起强制自适应档（开关只管手机），见 useAdaptiveGrid。
+        final effectiveAdaptive = AppLayout.useAdaptiveGrid(adaptive, width);
+        final gutter = effectiveAdaptive
             ? AppLayout.pageGutter(width)
             : AppLayout.legacyGutter;
         final gridWidth = (width - gutter * 2).clamp(
           0.0,
           double.infinity,
         );
-        final columns = adaptive
+        final columns = effectiveAdaptive
             ? AppLayout.gridColumns(width)
             : AppLayout.legacyGridColumns(gridWidth);
         final cardWidth =

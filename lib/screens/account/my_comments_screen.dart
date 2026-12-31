@@ -21,6 +21,7 @@ import '../../widgets/loading_widget.dart';
 import '../../widgets/motion/motion.dart';
 import 'comment_book_ref.dart';
 import 'comment_book_ref_controller.dart';
+import '../../widgets/responsive_content.dart';
 
 
 /// One comment the signed-in user posted, as shown on the website's
@@ -291,7 +292,7 @@ class _MyCommentsScreenState extends ConsumerState<MyCommentsScreen> {
     return Scaffold(
       appBar: GradientAppBar(title: l10n.myComments),
       // loading → 登录态 → 空态 → 列表：统一淡入淡出（此前硬切）。
-      body: MotionSwitch(child: body),
+      body: MotionSwitch(child: ResponsiveContent(child: body)),
     );
   }
 }

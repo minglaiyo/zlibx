@@ -185,6 +185,33 @@ void main() {
     });
   });
 
+  group('AppLayout.useAdaptiveGrid（开关只管手机）', () {
+    test('手机宽度跟随开关', () {
+      expect(AppLayout.useAdaptiveGrid(false, 411), isFalse);
+      expect(AppLayout.useAdaptiveGrid(true, 411), isTrue);
+      expect(AppLayout.useAdaptiveGrid(false, 599), isFalse);
+    });
+
+    test('平板宽度起强制自适应', () {
+      expect(AppLayout.useAdaptiveGrid(false, 600), isTrue);
+      expect(AppLayout.useAdaptiveGrid(false, 1280), isTrue);
+    });
+  });
+
+  group('AppLayout.shelfGridColumns（书单详情书架）', () {
+    test('手机恒三列', () {
+      expect(AppLayout.shelfGridColumns(379), 3); // 411 - 32 padding
+      expect(AppLayout.shelfGridColumns(567), 3);
+    });
+
+    test('平板按约 115dp 一格加列，封顶八列', () {
+      expect(AppLayout.shelfGridColumns(568), 4); // 600 窗口
+      expect(AppLayout.shelfGridColumns(768), 6); // 800 窗口
+      expect(AppLayout.shelfGridColumns(968), 8); // 1000 窗口
+      expect(AppLayout.shelfGridColumns(2000), 8);
+    });
+  });
+
   test('页面左右留白随尺寸分档变宽', () {
     expect(AppLayout.pageGutter(400), 20);
     expect(AppLayout.pageGutter(600), 32);
@@ -203,7 +230,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('关掉时 900dp：四列（ceil 老公式，留白固定 20）', (
+    testWidgets('关掉时 900dp：平板强制自适应档，六列（issue #130）', (
       tester,
     ) async {
       final columns = await _pumpGrid(
@@ -211,7 +238,7 @@ void main() {
         surface: const Size(900, 1600),
         adaptive: false,
       );
-      expect(columns, 4);
+      expect(columns, 6);
       expect(tester.takeException(), isNull);
     });
 

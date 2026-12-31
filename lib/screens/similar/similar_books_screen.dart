@@ -233,7 +233,12 @@ class _SimilarBooksScreenState extends ConsumerState<SimilarBooksScreen> {
                                   // 外观设置里的"书籍网格自适应列数"（默认关）：关掉时维持固定
                                   // 两列、左右 16 的原样。列数问的是网格盒子自身的宽度，所以用
                                   // LayoutBuilder 取约束而不是窗口宽——两者在测试里不等价。
-                                  final gridGutter = adaptiveGrid
+                                  final effectiveAdaptive =
+                                      AppLayout.useAdaptiveGrid(
+                                        adaptiveGrid,
+                                        width,
+                                      );
+                                  final gridGutter = effectiveAdaptive
                                       ? AppLayout.pageGutter(width)
                                       : 16.0;
                                   return GridView.builder(
@@ -247,7 +252,7 @@ class _SimilarBooksScreenState extends ConsumerState<SimilarBooksScreen> {
                                     // 格高走 BookCard 那个工厂，和首页
                                     // 同一套（手机 3 列）。关掉时是本页
                                     // 原来的固定委托：两列、0.65。
-                                    gridDelegate: adaptiveGrid
+                                    gridDelegate: effectiveAdaptive
                                         ? BookCard.adaptiveGridDelegate(
                                             context,
                                             width,

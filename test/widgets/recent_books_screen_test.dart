@@ -153,9 +153,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('自适应列数关掉（默认）：800dp 上仍是两列', (tester) async {
+  testWidgets('自适应列数关掉（默认）：800dp 平板强制自适应五列', (tester) async {
     await _pump(tester, state: _dataState());
-    expect(_gridColumns(tester), 2);
+    expect(_gridColumns(tester), 5);
     expect(tester.takeException(), isNull);
   });
 

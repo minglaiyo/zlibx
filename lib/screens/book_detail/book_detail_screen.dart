@@ -16,6 +16,7 @@ import 'widgets/book_hero_section.dart';
 import 'widgets/book_info_section.dart';
 import 'widgets/external_book_action_bar.dart';
 import 'widgets/quota_fallback_action.dart';
+import '../../widgets/responsive_content.dart';
 
 /// 详情页当前该渲染的书本体：入参书本体 → eapi 正文，后到的覆盖
 /// 先到的。
@@ -138,7 +139,7 @@ class BookDetailScreen extends ConsumerWidget {
         isCompleted: isCompleted,
         unavailableReason: args.unavailableReason,
       ),
-      body: CustomScrollView(
+      body: ResponsiveContent(child: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
           // ── 1. 封面与滚动导航 ──
@@ -171,7 +172,7 @@ class BookDetailScreen extends ConsumerWidget {
           // 关联书单入口行恒显（href 在手即可点），数据进落地页才抓。
           BookInfoSection(book: book, relatedHref: relatedHref),
         ],
-      ),
+      )),
     );
   }
 }
@@ -203,7 +204,7 @@ class _ExternalBookDetail extends ConsumerWidget {
       bottomNavigationBar: info != null
           ? ExternalBookActionBar(displayBook: displayBook, info: info)
           : null,
-      body: CustomScrollView(
+      body: ResponsiveContent(child: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
           // The favorite button is hidden for non-z站 books (the hero only
@@ -236,7 +237,7 @@ class _ExternalBookDetail extends ConsumerWidget {
           if (info != null)
             AnnaBookInfoSection(displayBook: displayBook, info: info),
         ],
-      ),
+      )),
     );
   }
 }

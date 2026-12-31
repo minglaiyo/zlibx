@@ -13,6 +13,7 @@ import '../../widgets/cover_placeholder.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/gradient_app_bar.dart';
 import '../../widgets/loading_widget.dart';
+import '../../widgets/responsive_content.dart';
 
 /// Sort order for the cloud download history list. The default
 /// ([dateDesc]) is the server's own order (newest download first —
@@ -75,7 +76,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       // （RefreshIndicator 自己转圈）。force: true 绕过静默 TTL——
       // 用户主动下拉就是要看最新。loading / 空态不可拉，打开页面时
       // 的静默对账会补上这两处的刷新。
-      body: RefreshIndicator(
+      body: ResponsiveContent(child: RefreshIndicator(
         onRefresh: () => ref
             .read(downloadedBooksProvider.notifier)
             .loadDownloadedBooks(silent: true, force: true),
@@ -142,7 +143,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             message: friendlyErrorText(error, l10n),
           ),
         ),
-      ),
+      )),
     );
   }
 

@@ -253,11 +253,15 @@ class SearchResultsView extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final gutter = adaptiveGridColumns ? AppLayout.pageGutter(width) : 16.0;
+        final effectiveAdaptive = AppLayout.useAdaptiveGrid(
+          adaptiveGridColumns,
+          width,
+        );
+        final gutter = effectiveAdaptive ? AppLayout.pageGutter(width) : 16.0;
         return GridView.builder(
           key: const ValueKey('grid'),
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 16),
-          gridDelegate: adaptiveGridColumns
+          gridDelegate: effectiveAdaptive
               ? BookCard.adaptiveGridDelegate(context, width)
               : const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 220,

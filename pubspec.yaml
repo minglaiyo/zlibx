@@ -89,7 +89,7 @@ dependencies:
   # to javax.crypto on Android) encrypts the secrets envelope.
   # NOTE: pubspec.lock is NOT refreshed in this change (no local Flutter
   # toolchain); CI runs plain `flutter pub get`, which resolves these.
-  archive: ^4.8.0
+  archive: ^4.8.3
   cryptography: ^2.9.0
   cryptography_flutter: ^2.3.4
   hive_ce: ^2.26.3

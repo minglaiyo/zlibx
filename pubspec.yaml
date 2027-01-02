@@ -58,7 +58,7 @@ dependencies:
   flutter_riverpod: ^3.5.0
   
   # HTTP & Network
-  dio: ^5.11.1
+  dio: ^5.12.0
   crypto: ^3.0.8
   # Send to Kindle (SMTP delivery of downloaded books).
   # NOTE: mailer 6.x requires Dart <3.0.0 and cannot resolve under
